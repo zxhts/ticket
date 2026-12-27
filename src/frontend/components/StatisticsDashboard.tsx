@@ -1,9 +1,6 @@
 "use client";
 
 import {
-  PlusOutlined,
-  MinusOutlined,
-  AimOutlined,
   CalendarOutlined,
   EnvironmentOutlined,
   WalletOutlined,
@@ -12,50 +9,30 @@ import {
   FilterOutlined,
 } from "@ant-design/icons";
 import React from "react";
-import { bindChartViewport } from "../utils/chartViewport";
+import { chartTooltip, palette } from "../utils/chartTheme";
+import {
+  type ChartPoint,
+  EChart,
+  ChartHead,
+  getTopFareOption,
+  getRankOption,
+  trend,
+  DistributionRing,
+  distribution,
+  ActivityGrid,
+  getCountSeries,
+} from "./DashboardCharts";
 import { stationCityMap } from "../utils/stationCities";
 import SouthChinaSeaInset from "./SouthChinaSeaInset";
 import JourneyMap from "./JourneyMap";
 import { Modal } from "antd";
 import * as echarts from "echarts/core";
 import type { EChartsCoreOption } from "echarts/core";
-import { BarChart, EffectScatterChart, LineChart, MapChart, PieChart, ScatterChart } from "echarts/charts";
-import {
-  GeoComponent,
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-  TransformComponent,
-} from "echarts/components";
-import { LabelLayout } from "echarts/features";
-import { CanvasRenderer, SVGRenderer } from "echarts/renderers";
 import type { TravelRecord } from "@/src/backend/types/travel";
 import { fmtMoney, getStats } from "@/src/frontend/utils/travel";
 
-echarts.use([
-  LabelLayout,
-  BarChart,
-  EffectScatterChart,
-  LineChart,
-  MapChart,
-  PieChart,
-  ScatterChart,
-  GeoComponent,
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-  TransformComponent,
-  CanvasRenderer,
-  SVGRenderer,
-]);
-
 type Props = {
   records: TravelRecord[];
-};
-
-type ChartPoint = {
-  label: string;
-  value: number;
 };
 
 type SummaryPoint = ChartPoint & {
@@ -91,30 +68,12 @@ type RecentCityVisit = {
   date: string;
 };
 
-type ChartClickParams = {
-  name?: string;
-  seriesName?: string;
-  dataIndex?: number;
-  data?: {
-    name?: string;
-    value?: number;
-    records?: TravelRecord[];
-  };
-};
-
 type DetailState = {
   title: string;
   records: TravelRecord[];
   summary?: SummaryPoint[];
 } | null;
 
-const chartColors = ["#588cec", "#38c6bd", "#9986df", "#eab469", "#dc7fa6", "#62b8e5", "#a2c56c", "#e5856c"];
-const axisStyle = {
-  axisLine: { lineStyle: { color: "rgba(97,163,255,0.28)" } },
-  axisLabel: { color: "#93a8c6" },
-  axisTick: { show: false },
-};
-const splitLineStyle = { lineStyle: { color: "rgba(97,163,255,0.16)", type: "dashed" } };
 export default function StatisticsDashboard({ records }: Props) {
   const [selectedYear, setSelectedYear] = React.useState("全部");
   const [detailStack, setDetailStack] = React.useState<DetailState[]>([]);
@@ -191,12 +150,15 @@ export default function StatisticsDashboard({ records }: Props) {
     [filteredRecords],
   );
   const lowFareChartRecords = React.useMemo(() => [...lowFareRecords].reverse(), [lowFareRecords]);
-  const trainNumberOption = React.useMemo(() => getRankOption(trainNumbers, "#2563eb"), [trainNumbers]);
-  const arrivalStationOption = React.useMemo(() => getRankOption(arrivalStations, "#1f6feb"), [arrivalStations]);
-  const departureStationOption = React.useMemo(() => getRankOption(departureStations, "#0ea5e9"), [departureStations]);
-  const cityOption = React.useMemo(() => getRankOption(cities, "#0f9d74"), [cities]);
-  const departureCityOption = React.useMemo(() => getRankOption(departureCities, "#14b8a6"), [departureCities]);
-  const routeOption = React.useMemo(() => getRankOption(topRoutes, "#1f6feb", 120), [topRoutes]);
+  const trainNumberOption = React.useMemo(() => getRankOption(trainNumbers, palette.blue), [trainNumbers]);
+  const arrivalStationOption = React.useMemo(() => getRankOption(arrivalStations, palette.blue), [arrivalStations]);
+  const departureStationOption = React.useMemo(
+    () => getRankOption(departureStations, palette.violet),
+    [departureStations],
+  );
+  const cityOption = React.useMemo(() => getRankOption(cities, palette.blue), [cities]);
+  const departureCityOption = React.useMemo(() => getRankOption(departureCities, palette.violet), [departureCities]);
+  const routeOption = React.useMemo(() => getRankOption(topRoutes, palette.blue, 120), [topRoutes]);
   const topFareOption = React.useMemo(() => getTopFareOption(topFareChartRecords), [topFareChartRecords]);
   const lowFareOption = React.useMemo(() => getTopFareOption(lowFareChartRecords), [lowFareChartRecords]);
   const visitedCitySummary = React.useMemo(
@@ -379,7 +341,11 @@ export default function StatisticsDashboard({ records }: Props) {
                 )}
               </div>
               <EChart
-                option={trend(periods, totals)}
+                option={trend(
+                  periods,
+                  totals.map((t) => t.totalTrips),
+                  totals.map((t) => Number(t.totalFare.toFixed(2))),
+                )}
                 onChartClick={(p) => openDetails(String(p.name) + " 行程", buckets[Number(p.dataIndex)])}
               />
             </section>
@@ -407,7 +373,7 @@ export default function StatisticsDashboard({ records }: Props) {
             })}
           </div>
           <JourneyMap key={selectedYear + trainType} mode="train" records={filteredRecords} />
-          <ActivityGrid records={filteredRecords} open={openDetails} />
+          <ActivityGrid hours={dimensions[0]} week={dimensions[1]} records={filteredRecords} open={openDetails} />
           <div className="dashboard-wide rail-breakdown">
             {(
               [
@@ -722,197 +688,12 @@ export default function StatisticsDashboard({ records }: Props) {
   }
 }
 
-function EChart({
-  option,
-  compact = false,
-  mapChart = false,
-  vector = false,
-  onChartClick,
-}: {
-  option: EChartsCoreOption;
-  compact?: boolean;
-  mapChart?: boolean;
-  vector?: boolean;
-  onChartClick?: (params: ChartClickParams) => void;
-}) {
-  const chartRef = React.useRef<HTMLDivElement | null>(null);
-  const instanceRef = React.useRef<echarts.ECharts | null>(null);
-  const clickRef = React.useRef(onChartClick);
-
-  clickRef.current = onChartClick;
-
-  React.useEffect(() => {
-    if (!chartRef.current) return;
-    const chart = echarts.init(
-      chartRef.current,
-      {
-        textStyle: { color: "#b6c9e3" },
-        categoryAxis: { axisLabel: { color: "#b6c9e3" } },
-        animation: false,
-      },
-      mapChart || vector
-        ? { renderer: "svg" }
-        : { renderer: "canvas", devicePixelRatio: Math.min(1.5, window.devicePixelRatio) },
-    );
-    instanceRef.current = chart;
-    chart.on("click", (params) => clickRef.current?.(params as ChartClickParams));
-
-    const unbind = bindChartViewport(chart);
-    return () => {
-      unbind();
-      chart.off("click");
-      chart.dispose();
-      instanceRef.current = null;
-    };
-  }, [mapChart, vector]);
-
-  React.useEffect(() => {
-    instanceRef.current?.setOption(option, true);
-  }, [option]);
-
-  function zoom(factor: number) {
-    const chart = instanceRef.current;
-    if (!chart) return;
-    chart.dispatchAction({
-      type: "geoRoam",
-      seriesIndex: 0,
-      zoom: factor,
-      originX: chart.getWidth() / 2,
-      originY: chart.getHeight() / 2,
-    });
-  }
-
-  return (
-    <>
-      <div className={`echart-box${compact ? " compact" : ""}${mapChart ? " map" : ""}`} ref={chartRef} />
-      {mapChart && (
-        <div className="map-controls" role="group" aria-label="地图视野">
-          <button type="button" aria-label="放大地图" title="放大" onClick={() => zoom(1.4)}>
-            <PlusOutlined />
-          </button>
-          <button type="button" aria-label="缩小地图" title="缩小" onClick={() => zoom(1 / 1.4)}>
-            <MinusOutlined />
-          </button>
-          <button
-            type="button"
-            aria-label="恢复全国视野"
-            title="恢复全国视野"
-            onClick={() => instanceRef.current?.setOption(option, true)}
-          >
-            <AimOutlined />
-          </button>
-        </div>
-      )}
-    </>
-  );
-}
-
-function ChartHead({ title, desc }: { title: string; desc: string }) {
-  return (
-    <div className="chart-head">
-      <h3>{title}</h3>
-      <span>{desc}</span>
-    </div>
-  );
-}
-
-function getBaseTooltip() {
-  return {
-    trigger: "axis",
-    backgroundColor: "rgba(6,18,42,0.94)",
-    borderColor: "rgba(56,189,248,0.34)",
-    borderWidth: 1,
-    textStyle: { color: "#eef6ff" },
-    extraCssText: "box-shadow:0 16px 36px rgba(0,32,82,0.28);border-radius:10px;backdrop-filter:blur(8px);",
-  };
-}
-
-function getRankOption(points: ChartPoint[], color: string, labelWidth = 88): EChartsCoreOption {
-  const ordered = [...points].reverse();
-
-  return {
-    color: [color],
-    tooltip: getBaseTooltip(),
-    grid: { top: 8, right: 24, bottom: 18, left: labelWidth },
-    xAxis: { type: "value", ...axisStyle, splitLine: splitLineStyle },
-    yAxis: {
-      type: "category",
-      data: ordered.map((item) => item.label),
-      ...axisStyle,
-      axisLabel: { color: "#acc4e1", overflow: "truncate", width: labelWidth - 12 },
-    },
-    series: [
-      {
-        name: "出行次数",
-        type: "bar",
-        data: ordered.map((item) => item.value),
-        barMaxWidth: 18,
-        itemStyle: {
-          borderRadius: [0, 5, 5, 0],
-          color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-            { offset: 0, color: `${color}66` },
-            { offset: 1, color },
-          ]),
-          shadowBlur: 10,
-          shadowColor: `${color}44`,
-        },
-        emphasis: { focus: "series" },
-      },
-    ],
-  };
-}
-
-function getTopFareOption(records: TravelRecord[]): EChartsCoreOption {
-  return {
-    color: ["#0ea5e9"],
-    tooltip: {
-      ...getBaseTooltip(),
-      valueFormatter: (value: number | string) => (typeof value === "number" ? fmtMoney(value) : `${value}`),
-    },
-    grid: { top: 8, right: 28, bottom: 18, left: 138 },
-    xAxis: {
-      type: "value",
-      ...axisStyle,
-      axisLabel: { color: "#acc4e1", formatter: (value: number) => `¥${value}` },
-      splitLine: splitLineStyle,
-    },
-    yAxis: {
-      type: "category",
-      data: records.map((record) => `${record.train} ${record.from}→${record.to}`),
-      ...axisStyle,
-      axisLabel: { color: "#acc4e1", overflow: "truncate", width: 126 },
-    },
-    series: [
-      {
-        name: "票价",
-        type: "bar",
-        data: records.map((record) => record.fare),
-        barMaxWidth: 18,
-        itemStyle: {
-          borderRadius: [0, 5, 5, 0],
-          color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-            { offset: 0, color: "rgba(14,165,233,0.35)" },
-            { offset: 1, color: "#0ea5e9" },
-          ]),
-          shadowBlur: 10,
-          shadowColor: "rgba(14,165,233,0.25)",
-        },
-        emphasis: { focus: "series" },
-      },
-    ],
-  };
-}
-
 function getTravelMapOption(cityAreas: CityArea[]): EChartsCoreOption {
   return {
     backgroundColor: "transparent",
     tooltip: {
+      ...chartTooltip,
       trigger: "item",
-      confine: true,
-      backgroundColor: "rgba(6,18,42,0.94)",
-      borderColor: "rgba(56,189,248,0.34)",
-      borderWidth: 1,
-      textStyle: { color: "#eef6ff" },
       formatter: (params: { name?: string; data?: { records?: TravelRecord[]; value?: number } }) => {
         if (!params.data?.records?.length) return "";
         return `${params.name || ""}<br/>到达/出发记录：${params.data.value || params.data.records.length}`;
@@ -1023,18 +804,6 @@ function getVisitedCityAreas(summary: SummaryPoint[], cityAreaIndex: CityAreaInd
       };
     })
     .filter(Boolean) as CityArea[];
-}
-
-function getCountSeries(records: TravelRecord[], getKey: (record: TravelRecord) => string): ChartPoint[] {
-  const counts = records.reduce<Record<string, number>>((acc, record) => {
-    const key = getKey(record) || "未填写";
-    acc[key] = (acc[key] || 0) + 1;
-    return acc;
-  }, {});
-
-  return Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .map(([label, value]) => ({ label, value }));
 }
 
 function getGroupedSummary(records: TravelRecord[], getKey: (record: TravelRecord) => string): SummaryPoint[] {
@@ -1172,125 +941,21 @@ const dimensions: { title: string; labels: string[]; index: (r: TravelRecord) =>
     title: "出发时段",
     labels: ["0–4时", "4–8时", "8–12时", "12–16时", "16–20时", "20–24时"],
     index: (r) => Math.floor(Number(r.date.slice(11, 13)) / 4),
-    color: "#4997ff",
+    color: palette.blue,
   },
   {
     title: "星期偏好",
     labels: Array.from("一二三四五六日", (d) => "周" + d),
     index: (r) => (new Date(r.date.slice(0, 10)).getUTCDay() + 6) % 7,
-    color: "#2adcca",
+    color: palette.teal,
   },
   {
     title: "票价分布（整元）",
     labels: ["<50", "50–99", "100–199", "200–299", "300–499", "≥500"],
     index: (r) => [50, 100, 200, 300, 500].filter((n) => r.fare >= n).length,
-    color: "#a58bff",
+    color: palette.violet,
   },
 ];
-
-function gradient(color: string) {
-  return new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-    { offset: 0, color },
-    { offset: 1, color: color + "32" },
-  ]);
-}
-
-function distribution(labels: string[], values: number[], color: string): EChartsCoreOption {
-  return {
-    tooltip: getBaseTooltip(),
-    grid: { top: 24, left: 32, right: 6, bottom: 28 },
-    xAxis: { type: "category", data: labels, ...axisStyle, axisLabel: { color: "#a3bad7", fontSize: 11, interval: 0 } },
-    yAxis: { type: "value", minInterval: 1, ...axisStyle, splitLine: splitLineStyle },
-    series: [
-      {
-        type: "bar",
-        name: "行程数",
-        data: values,
-        barMaxWidth: 28,
-        itemStyle: { color: gradient(color), borderRadius: [4, 4, 0, 0] },
-        label: { show: true, position: "top", color: "#cbdcf7" },
-      },
-    ],
-  };
-}
-
-function trend(labels: string[], totals: ReturnType<typeof getStats>[]): EChartsCoreOption {
-  return {
-    color: ["#5196ff", "#31e5d1"],
-    tooltip: getBaseTooltip(),
-    legend: { top: 4, left: 0, textStyle: { color: "#bfcde3" }, itemGap: 24, itemWidth: 15, itemHeight: 9 },
-    grid: { top: 65, bottom: 28, left: 39, right: 55 },
-    xAxis: { type: "category", data: labels, ...axisStyle },
-    yAxis: [
-      { type: "value", ...axisStyle, minInterval: 1, splitLine: splitLineStyle },
-      { type: "value", ...axisStyle, splitLine: { show: false } },
-    ],
-    series: [
-      {
-        name: "出行次数",
-        type: "bar",
-        data: totals.map((t) => t.totalTrips),
-        barMaxWidth: 26,
-        itemStyle: { borderRadius: [4, 4, 0, 0], color: gradient("#488fff") },
-      },
-      {
-        name: "票价支出（元）",
-        type: "line",
-        smooth: 0.28,
-        symbol: "circle",
-        symbolSize: 7,
-        yAxisIndex: 1,
-        data: totals.map((t) => Number(t.totalFare.toFixed(2))),
-        lineStyle: { width: 3, shadowBlur: 10, shadowColor: "#21dcc980" },
-        itemStyle: { borderColor: "#103544", borderWidth: 1 },
-        areaStyle: { color: gradient("#20e7c9"), opacity: 0.12 },
-      },
-    ],
-  };
-}
-
-function DistributionRing({ points, onSelect }: { points: ChartPoint[]; onSelect: (label: string) => void }) {
-  const total = points.reduce((sum, p) => sum + p.value, 0);
-  const option = React.useMemo<EChartsCoreOption>(
-    () => ({
-      color: chartColors,
-      tooltip: { ...getBaseTooltip(), trigger: "item", confine: true, formatter: "{b} · {c} 次 ({d}%)" },
-      series: [
-        {
-          type: "pie",
-          radius: ["61%", "83%"],
-          padAngle: points.length > 1 ? 1 : 0,
-          label: { show: false },
-          labelLine: { show: false },
-          itemStyle: { borderWidth: 0, borderRadius: points.length > 1 ? 3 : 0 },
-          emphasis: { scaleSize: 4 },
-          data: points.map((p) => ({ name: p.label, value: p.value })),
-        },
-      ],
-    }),
-    [points],
-  );
-  return (
-    <div className="rail-donut">
-      <div className="ring-chart">
-        <EChart vector option={option} onChartClick={(p) => onSelect(String(p.name))} />
-        <div className="ring-total">
-          <strong>{total}</strong>总行程
-        </div>
-      </div>
-      <div className="ring-legend">
-        {points.map((point, i) => (
-          <button key={point.label} onClick={() => onSelect(point.label)}>
-            <i style={{ background: chartColors[i % chartColors.length] }} />
-            {point.label}
-            <b>{point.value}</b>
-            <span>{((100 * point.value) / total).toFixed(1)}%</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 function Metric({
   icon,
@@ -1331,53 +996,5 @@ function Metric({
         <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
       </svg>
     </button>
-  );
-}
-
-function ActivityGrid({
-  records,
-  open,
-}: {
-  records: TravelRecord[];
-  open: (title: string, rows: TravelRecord[]) => void;
-}) {
-  const [hours, week] = dimensions;
-  const cells = hours.labels.map((_, h) =>
-    week.labels.map((_, d) => records.filter((r) => hours.index(r) === h && week.index(r) === d)),
-  );
-  const max = Math.max(1, ...cells.flat().map((rows) => rows.length));
-  return (
-    <section className="panel dashboard-wide">
-      <ChartHead title="出发热力图" desc="颜色越深，出发次数越多" />
-      <div className="rail-heat">
-        <span />
-        {week.labels.map((day) => (
-          <span key={day}>{day}</span>
-        ))}
-        {cells.map((row, h) => (
-          <React.Fragment key={h}>
-            <span>{hours.labels[h]}</span>
-            {row.map((rows, d) => {
-              const title = week.labels[d] + " " + hours.labels[h];
-              const ratio = rows.length / max;
-              return (
-                <button
-                  key={d}
-                  disabled={!rows.length}
-                  style={{
-                    background: rows.length ? "hsl(215 85% " + (78 - ratio * 40) + "%)" : "#192a43",
-                    color: !rows.length ? "#7587a3" : ratio > 0.45 ? "white" : "#071936",
-                  }}
-                  aria-label={title + " " + rows.length + "次"}
-                  onClick={() => open(title, rows)}
-                >
-                  {rows.length || "–"}
-                </button>
-              );
-            })}
-          </React.Fragment>
-        ))}
-      </div>
-    </section>
   );
 }

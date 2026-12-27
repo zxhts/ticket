@@ -1,19 +1,19 @@
 "use client";
 
+import { chartTooltip, chartTheme, palette } from "../utils/chartTheme";
 import { bindChartViewport } from "../utils/chartViewport";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftOutlined, AimOutlined, MinusOutlined, PlusOutlined } from "@ant-design/icons";
 import * as echarts from "echarts/core";
 import { LinesChart, ScatterChart } from "echarts/charts";
 import { GeoComponent, TooltipComponent } from "echarts/components";
-import { LabelLayout } from "echarts/features";
 import { SVGRenderer } from "echarts/renderers";
 import { airportAreas, centers, districts, railwayPoints } from "../utils/routePoints";
 import SouthChinaSeaInset from "./SouthChinaSeaInset";
 import StationLabels from "./StationLabels";
 import { stationCityMap } from "../utils/stationCities";
 
-echarts.use([LinesChart, ScatterChart, GeoComponent, TooltipComponent, LabelLayout, SVGRenderer]);
+echarts.use([LinesChart, ScatterChart, GeoComponent, TooltipComponent, SVGRenderer]);
 
 type Trip = { from: string; to: string; fromPoint?: Point; toPoint?: Point };
 type Mode = "train" | "flight";
@@ -53,7 +53,7 @@ function getStops(displayed: Route[]) {
 
 function makeOption(routes: Route[], mode: Mode, selected?: Route, beijing = false): echarts.EChartsCoreOption {
   const air = mode === "flight";
-  const color = air ? "#4ce8d0" : "#4baaff";
+  const color = air ? palette.teal : palette.blue;
   const displayed = selected ? [selected] : routes;
   const stops = getStops(displayed);
   // Let the geographic bounds center the full map, including the southern islands.
@@ -73,11 +73,8 @@ function makeOption(routes: Route[], mode: Mode, selected?: Route, beijing = fal
     animation: false,
     tooltip: {
       trigger: "item",
-      confine: true,
+      ...chartTooltip,
       renderMode: "richText",
-      backgroundColor: "#0d213a",
-      borderColor: "#325473",
-      textStyle: { color: "#e2f4ff" },
       formatter: (p: { name: string }) => p.name,
     },
     geo: {
@@ -129,28 +126,14 @@ function makeOption(routes: Route[], mode: Mode, selected?: Route, beijing = fal
         coordinateSystem: "geo",
         zlevel: 2,
         symbolSize: selected ? 9 : 6,
-        data: stops.map(({ name, value }) => ({
-          name,
-          value,
-          label: { position: value[0] > (center?.[0] ?? 120) ? "left" : "right" },
-        })),
+        data: stops,
         itemStyle: {
           color: "#e9ffff",
           borderColor: color,
           borderWidth: 1.6,
           opacity: 1,
         },
-        label: {
-          show: air,
-          position: "right",
-          formatter: "{b}",
-          fontSize: 13,
-          fontWeight: 500,
-          color: "#e3f8ff",
-          textBorderColor: "#0a192f",
-          textBorderWidth: 2,
-        },
-        labelLayout: { hideOverlap: true },
+        label: { show: false },
       },
     ],
   };
@@ -177,7 +160,7 @@ export default function JourneyMap({ records, mode }: { records: Trip[]; mode: M
       .then((geo) => {
         if (controller.signal.aborted) return;
         if (!echarts.getMap("journey-mainland")) echarts.registerMap("journey-mainland", geo);
-        const instance = echarts.init(el, undefined, { renderer: "svg" });
+        const instance = echarts.init(el, chartTheme, { renderer: "svg" });
         chart.current = instance;
         instance.on("click", (p) => {
           if (p.seriesType === "lines") {
@@ -238,8 +221,8 @@ export default function JourneyMap({ records, mode }: { records: Trip[]; mode: M
         <div className="travel-map-stage">
           <div className="journey-canvas" ref={box} />
           {!status && !selected && view === "routes" && <SouthChinaSeaInset />}
-          {!status && mode === "train" && chart.current && (
-            <StationLabels chart={chart.current} stops={stops} single={!!selected} />
+          {!status && chart.current && (
+            <StationLabels chart={chart.current} stops={stops} single={!!selected} airports={mode === "flight"} />
           )}
           {(status || !routes.length) && <div className="journey-status">{status || "暂无可显示的轨迹"}</div>}
           {selected && (

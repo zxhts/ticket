@@ -268,7 +268,7 @@ export default function RecordManager({ initialRecords }: Props) {
           <div>
             <h2>车票预览</h2>
           </div>
-          <div className="chip">自动编号</div>
+          <div className="chip">最新在前 · 倒序编号</div>
         </div>
         <TicketGrid records={sortedRecords} />
       </section>
@@ -412,7 +412,7 @@ function TicketGrid({ records }: { records: TravelRecord[] }) {
                 {record.from} - {record.to}
               </h3>
             </div>
-            <div className="ticket-no">NO. {String(index + 1).padStart(2, "0")}</div>
+            <div className="ticket-no">NO. {String(records.length - index).padStart(2, "0")}</div>
           </div>
           <div className="ticket-body">
             <TicketMeta label="出发时间" value={record.date} />

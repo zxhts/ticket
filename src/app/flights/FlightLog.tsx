@@ -1,15 +1,12 @@
 "use client";
 
+import { getCountSeries } from "@/src/frontend/components/DashboardCharts";
 import JourneyMap from "@/src/frontend/components/JourneyMap";
 import { useState } from "react";
 import { ClockCircleOutlined, EnvironmentOutlined, GlobalOutlined, SendOutlined } from "@ant-design/icons";
+import FlightAnalytics from "./FlightAnalytics";
 import AddFlight from "./AddFlight";
-import { flights as original, totals as baseline, type Flight } from "./flights";
-
-function minutes(time: string) {
-  const [h, m] = time.split(":").map(Number);
-  return h * 60 + m;
-}
+import { airportName, elapsedMinutes, flights as original, totals as baseline, type Flight } from "./flights";
 
 function Plane() {
   return (
@@ -25,7 +22,7 @@ export default function FlightLog({ initial }: { initial: Flight[] }) {
   const flights = [...original, ...added].sort((a, b) => (b.date + b.departure).localeCompare(a.date + a.departure));
   const totals = added.reduce(
     (sum, f) => ({
-      minutes: sum.minutes + ((minutes(f.arrival) - minutes(f.departure) + 1440) % 1440),
+      minutes: sum.minutes + elapsedMinutes(f),
       km: sum.km + (f.km ?? 0),
     }),
     baseline,
@@ -33,15 +30,15 @@ export default function FlightLog({ initial }: { initial: Flight[] }) {
   const missingKm = added.filter((f) => !f.km).length;
   const years = Array.from(new Set(flights.map((f) => f.date.slice(0, 4))));
   const airlines = Array.from(new Set(flights.map((f) => f.airline)));
-  const airports = flights.flatMap((f) => [f.from, f.to]).map((name) => name.replace(/ T\d+$/, ""));
-  const frequency = Array.from(new Set(airports), (name) => ({
-    name,
-    count: airports.filter((a) => a === name).length,
-  })).sort((a, b) => b.count - a.count);
+  const airports = flights.flatMap((f) => [f.from, f.to]).map(airportName);
 
   const [year, setYear] = useState("");
   const [airline, setAirline] = useState("");
   const shown = flights.filter((f) => f.date.startsWith(year) && (!airline || f.airline === airline));
+  const frequency = getCountSeries(
+    shown.flatMap((f) => [f.from, f.to]),
+    airportName,
+  );
   return (
     <div className="flight-log">
       <header className="rail-hero">
@@ -63,6 +60,7 @@ export default function FlightLog({ initial }: { initial: Flight[] }) {
             累计飞行
           </span>
           <strong>{flights.length} 次</strong>
+          <small>{airlines.length} 家航空公司</small>
         </div>
         <div className="rail-metric">
           <span>
@@ -72,6 +70,7 @@ export default function FlightLog({ initial }: { initial: Flight[] }) {
           <strong>
             {Math.floor(totals.minutes / 60)} 小时 {totals.minutes % 60} 分
           </strong>
+          <small>平均每趟 {Math.round(totals.minutes / flights.length)} 分钟</small>
         </div>
         <div className="rail-metric">
           <span>
@@ -79,6 +78,7 @@ export default function FlightLog({ initial }: { initial: Flight[] }) {
             累计里程
           </span>
           <strong>{totals.km.toLocaleString("en-US")} km</strong>
+          {!missingKm && <small>平均每趟 {Math.round(totals.km / flights.length).toLocaleString("en-US")} km</small>}
           {missingKm > 0 && <small>{missingKm} 趟未计里程</small>}
         </div>
         <div className="rail-metric">
@@ -86,10 +86,12 @@ export default function FlightLog({ initial }: { initial: Flight[] }) {
             <EnvironmentOutlined />
             起降机场
           </span>
-          <strong>{frequency.length} 座</strong>
+          <strong>{new Set(airports).size} 座</strong>
+          <small>按机场合并航站楼</small>
         </div>
       </div>
       <div className="flight-map-filters">
+        <span className="flight-note">下方分析 · {shown.length} 趟航班</span>
         <AddFlight
           airlines={airlines}
           airports={airports}
@@ -116,7 +118,11 @@ export default function FlightLog({ initial }: { initial: Flight[] }) {
           </select>
         </div>
       </div>
-      <JourneyMap key={year + airline + added.length} mode="flight" records={shown} />
+      {shown.length > 0 && (
+        <FlightAnalytics key={year + "-" + airline + "-" + added.length} rows={shown} year={year}>
+          <JourneyMap mode="flight" records={shown} />
+        </FlightAnalytics>
+      )}
       <div className="air-grid">
         <section className="panel">
           <div className="chart-head">
@@ -160,38 +166,22 @@ export default function FlightLog({ initial }: { initial: Flight[] }) {
             </p>
           )}
         </section>
-        <aside>
-          <section className="panel">
-            <div className="chart-head">
-              <h3>年度飞行次数</h3>
-              <span>全部航班</span>
-            </div>
-            {years.map((y) => {
-              const count = flights.filter((f) => f.date.startsWith(y)).length;
-              return (
-                <div className="air-bar" key={y}>
-                  <span>{y}</span>
-                  <div>
-                    <i style={{ width: (count / flights.length) * 100 + "%" }} />
-                  </div>
+        {shown.length > 0 && (
+          <aside>
+            <section className="panel">
+              <div className="chart-head">
+                <h3>机场足迹</h3>
+                <span>本次筛选 · 起降次数</span>
+              </div>
+              {frequency.map(({ label: name, value: count }) => (
+                <div key={name} className="air-frequency">
+                  <span>{name}</span>
                   <b>{count} 次</b>
                 </div>
-              );
-            })}
-          </section>
-          <section className="panel">
-            <div className="chart-head">
-              <h3>机场足迹</h3>
-              <span>全部起降次数</span>
-            </div>
-            {frequency.map(({ name, count }) => (
-              <div key={name} className="air-frequency">
-                <span>{name}</span>
-                <b>{count} 次</b>
-              </div>
-            ))}
-          </section>
-        </aside>
+              ))}
+            </section>
+          </aside>
+        )}
       </div>
     </div>
   );

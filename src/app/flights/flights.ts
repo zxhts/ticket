@@ -106,3 +106,15 @@ export const flights: Flight[] = [
     to: "福州长乐",
   },
 ];
+
+function minutes(time: string) {
+  const [h, m] = time.split(":").map(Number);
+  return h * 60 + m;
+}
+
+export function elapsedMinutes(f: Flight) {
+  return (minutes(f.arrival) - minutes(f.departure) + 1440) % 1440;
+}
+export function airportName(name: string) {
+  return name.replace(/ T\d+$/, "");
+}
