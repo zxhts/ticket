@@ -2,6 +2,7 @@
 
 import { DeleteOutlined, EditOutlined, PlusOutlined, ImportOutlined, CalendarOutlined } from "@ant-design/icons";
 import { DatePicker, Modal } from "antd";
+import TicketPreview from "./TicketPreview";
 import dayjs from "dayjs";
 import React from "react";
 import type { DraftRecord, ImportResult, SeatType, TravelRecord } from "@/src/backend/types/travel";
@@ -146,7 +147,7 @@ export default function RecordManager({ initialRecords }: Props) {
   }
 
   return (
-    <div className="records-grid">
+    <div data-jump="行程管理" className="records-grid">
       {contextHolder}
       <section className="panel records-panel">
         <div className="panel-head">
@@ -263,7 +264,7 @@ export default function RecordManager({ initialRecords }: Props) {
         </form>
       </Modal>
 
-      <section className="panel ticket-panel tickets-wide">
+      <section data-jump="车票预览" className="panel ticket-panel tickets-wide">
         <div className="panel-head">
           <div>
             <h2>车票预览</h2>
@@ -426,12 +427,35 @@ function TicketGrid({ records }: { records: TravelRecord[] }) {
               <span className="label">出发</span>
               <strong>{record.from}</strong>
             </div>
-            <div className="arrow">→</div>
+            <svg
+              width="26"
+              height="26"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#79baff"
+              strokeWidth="1.6"
+              aria-hidden="true"
+            >
+              <rect x="5" y="2" width="14" height="16" rx="4" />
+              <path d="M5 11h14M12 3v8M8 18l-3 4m11-4 3 4M8 15h2m4 0h2" />
+            </svg>
             <div>
               <span className="label">到达</span>
               <strong>{record.to}</strong>
             </div>
           </div>
+          <TicketPreview
+            pass={{
+              code: record.train,
+              serial: String(records.length - index).padStart(2, "0"),
+              date: record.date,
+              from: record.from,
+              to: record.to,
+              seat: record.seatNo || "—",
+              category: record.seat,
+              fare: fmtMoney(record.fare),
+            }}
+          />
         </article>
       ))}
     </div>

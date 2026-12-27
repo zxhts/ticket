@@ -1,5 +1,6 @@
 "use client";
 
+import { MapSize } from "./ViewTools";
 import { chartTooltip, chartTheme, palette } from "../utils/chartTheme";
 import { bindChartViewport } from "../utils/chartViewport";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -210,7 +211,7 @@ export default function JourneyMap({ records, mode }: { records: Trip[]; mode: M
     chart.current?.setOption(makeOption(routes, mode), true);
   }
   return (
-    <section className="panel dashboard-wide journey-map">
+    <section data-jump={mode === "flight" ? "飞行航线图" : "铁路轨迹图"} className="panel dashboard-wide journey-map">
       <div className="chart-head">
         <h3>{mode === "flight" ? "飞行航线图" : "铁路轨迹图"}</h3>
         <span>
@@ -252,6 +253,7 @@ export default function JourneyMap({ records, mode }: { records: Trip[]; mode: M
             <button aria-label="恢复全部轨迹" title="恢复全部轨迹" onClick={reset}>
               <AimOutlined />
             </button>
+            <MapSize />
           </div>
         </div>
         <div className="journey-side">

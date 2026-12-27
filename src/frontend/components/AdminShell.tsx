@@ -1,15 +1,18 @@
 "use client";
 import { AppstoreOutlined, SendOutlined, ProfileOutlined, PrinterOutlined } from "@ant-design/icons";
+import { JumpMenu } from "./ViewTools";
+import { HomeOutlined } from "@ant-design/icons";
 import Link from "next/link";
 
 type Props = {
-  active: "statistics" | "records" | "flights" | "flight-records";
+  active: "home" | "statistics" | "records" | "flights" | "flight-records";
   title: string;
   description: string;
   children: React.ReactNode;
 };
 
 const navItems = [
+  { key: "home", href: "/", label: "总览", icon: <HomeOutlined /> },
   { key: "statistics", href: "/statistics", label: "火车看板", icon: <AppstoreOutlined /> },
   { key: "records", href: "/records", label: "火车行程", icon: <ProfileOutlined /> },
   { key: "flights", href: "/flights", label: "飞行看板", icon: <SendOutlined /> },
@@ -18,7 +21,7 @@ const navItems = [
 
 export default function AdminShell({ active, title, description, children }: Props) {
   return (
-    <div className={active === "records" ? "rail-records" : "rail-dashboard"}>
+    <div data-page={active} className={active === "records" ? "rail-records" : "rail-dashboard"}>
       <header className="rail-header">
         <div className="rail-inner">
           <h1>
@@ -33,7 +36,9 @@ export default function AdminShell({ active, title, description, children }: Pro
               </Link>
             ))}
           </nav>
-          <span className="rail-id">{active.startsWith("flight") ? "AIR" : "RAIL"} / PERSONAL</span>
+          <span className="rail-id">
+            {active === "home" ? "ALL" : active.startsWith("flight") ? "AIR" : "RAIL"} / PERSONAL
+          </span>
         </div>
       </header>
       <main className="rail-inner">
@@ -52,6 +57,7 @@ export default function AdminShell({ active, title, description, children }: Pro
         )}
         {children}
       </main>
+      {active !== "home" && <JumpMenu />}
     </div>
   );
 }

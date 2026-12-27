@@ -1,8 +1,10 @@
 "use client";
 
-import { getCountSeries } from "@/src/frontend/components/DashboardCharts";
+import { Modal } from "antd";
+import TicketPreview from "@/src/frontend/components/TicketPreview";
+import Sparkline from "@/src/frontend/components/Sparkline";
 import JourneyMap from "@/src/frontend/components/JourneyMap";
-import { useState } from "react";
+import { memo, useState, useCallback } from "react";
 import { ClockCircleOutlined, EnvironmentOutlined, GlobalOutlined, SendOutlined } from "@ant-design/icons";
 import FlightAnalytics from "./FlightAnalytics";
 import FlightEditor from "./FlightEditor";
@@ -19,13 +21,69 @@ function Plane() {
   );
 }
 
-export default function FlightLog({ initial, manage = false }: { initial: FlightRecord[]; manage?: boolean }) {
+type Props = { initial: FlightRecord[]; manage?: boolean };
+export default function FlightLog(props: Props) {
+  const [detail, setDetail] = useState<{ title: string; flights: Flight[] } | null>(null);
+  const open = useCallback((title: string, flights: Flight[]) => {
+    if (flights.length)
+      setDetail({
+        title,
+        flights: [...flights].sort((a, b) => (b.date + b.departure).localeCompare(a.date + a.departure)),
+      });
+  }, []);
+  return (
+    <>
+      <FlightContent {...props} open={open} />
+      <Modal
+        destroyOnHidden
+        open={!!detail}
+        title={detail?.title + "（" + detail?.flights.length + " 趟）"}
+        footer={null}
+        onCancel={() => setDetail(null)}
+        width={620}
+      >
+        <div className="detail-list">
+          {detail?.flights.map((f) => (
+            <article className="record" key={f.date + f.number}>
+              <div>
+                <strong>
+                  {f.from} → {f.to}
+                </strong>
+                <div className="meta">
+                  {f.date} · {f.airline} {f.number}
+                </div>
+                <div className="meta">
+                  {f.departure} — {f.arrival}
+                  {f.arrival < f.departure ? " 次日" : ""}
+                </div>
+              </div>
+              <div className="price">
+                {flightFare(f.fare)}
+                <div className="meta">
+                  {f.cabin || "舱位未填"} · {f.seat || "座位未填"}
+                </div>
+                <div className="meta">
+                  {elapsedMinutes(f)} 分钟{f.km ? " · " + f.km + " km" : ""}
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </Modal>
+    </>
+  );
+}
+
+const FlightContent = memo(function FlightContent({
+  initial,
+  manage = false,
+  open,
+}: Props & { open: (title: string, flights: Flight[]) => void }) {
   const router = useRouter();
   const [editor, setEditor] = useState<{ flight?: FlightRecord; deleting?: boolean } | null>(null);
   const [saved, setSaved] = useState("");
   const flights = [...initial].sort((a, b) => (b.date + b.departure).localeCompare(a.date + a.departure));
-  const totals = flightTotals(flights);
-  const { missingKm } = totals;
+
   const years = Array.from(new Set(flights.map((f) => f.date.slice(0, 4))));
   const airlines = Array.from(new Set(flights.map((f) => f.airline)));
   const airports = flights.flatMap((f) => [f.from, f.to]).map(airportName);
@@ -34,10 +92,13 @@ export default function FlightLog({ initial, manage = false }: { initial: Flight
   const [airline, setAirline] = useState("");
   const serials = new Map(flights.map((flight, index) => [flight, flights.length - index]));
   const shown = flights.filter((f) => f.date.startsWith(year) && (!airline || f.airline === airline));
-  const frequency = getCountSeries(
-    shown.flatMap((f) => [f.from, f.to]),
-    airportName,
-  );
+  const totals = flightTotals(shown);
+  const { missingKm } = totals;
+  const annual = manage
+    ? []
+    : Array.from(new Set(shown.map((f) => f.date.slice(0, 4))))
+        .reverse()
+        .map((y) => shown.filter((f) => f.date.startsWith(y)));
   return (
     <div className="flight-log">
       <header className="rail-hero">
@@ -49,53 +110,6 @@ export default function FlightLog({ initial, manage = false }: { initial: Flight
           </p>
         </div>
       </header>
-      {!manage && (
-        <div className="rail-metrics">
-          <div className="rail-metric">
-            <span>
-              <SendOutlined />
-              累计飞行
-            </span>
-            <strong>{flights.length} 次</strong>
-            <small>{airlines.length} 家航空公司</small>
-          </div>
-          <div className="rail-metric">
-            <span>
-              <ClockCircleOutlined />
-              累计时长
-            </span>
-            <strong>
-              {Math.floor(totals.minutes / 60)} 小时 {totals.minutes % 60} 分
-            </strong>
-            <small>
-              {totals.useDuration
-                ? "平均每趟 " + Math.round(totals.minutes / flights.length) + " 分钟"
-                : "按起降时间计算"}
-            </small>
-          </div>
-          <div className="rail-metric">
-            <span>
-              <GlobalOutlined />
-              累计里程
-            </span>
-            <strong>
-              {missingKm && missingKm === flights.length ? "待补充" : totals.km.toLocaleString("en-US") + " km"}
-            </strong>
-            {!missingKm && flights.length > 0 && (
-              <small>平均每趟 {Math.round(totals.km / flights.length).toLocaleString("en-US")} km</small>
-            )}
-            {missingKm > 0 && <small>{missingKm} 趟未计里程</small>}
-          </div>
-          <div className="rail-metric">
-            <span>
-              <EnvironmentOutlined />
-              起降机场
-            </span>
-            <strong>{new Set(airports).size} 座</strong>
-            <small>按机场合并航站楼</small>
-          </div>
-        </div>
-      )}
       <div className="flight-map-filters">
         {manage ? (
           <button className="primary-btn" onClick={() => setEditor({})}>
@@ -140,8 +154,61 @@ export default function FlightLog({ initial, manage = false }: { initial: Flight
           </select>
         </div>
       </div>
+      {!manage && (
+        <div className="rail-metrics">
+          <button className="rail-metric" disabled={!shown.length} onClick={() => open("飞行明细", shown)}>
+            <span>
+              <SendOutlined />
+              累计飞行
+            </span>
+            <strong>{shown.length} 次</strong>
+            <small>{new Set(shown.map((f) => f.airline)).size} 家航空公司</small>
+            <Sparkline values={annual.map((group) => group.length)} />
+          </button>
+          <button className="rail-metric" disabled={!shown.length} onClick={() => open("起降用时", shown)}>
+            <span>
+              <ClockCircleOutlined />
+              累计时长
+            </span>
+            <strong>
+              {Math.floor(totals.minutes / 60)} 小时 {totals.minutes % 60} 分
+            </strong>
+            <small>
+              {totals.useDuration
+                ? "平均每趟 " + Math.round(totals.minutes / shown.length) + " 分钟"
+                : "按起降时间计算"}
+            </small>
+          </button>
+          <button className="rail-metric" disabled={!shown.length} onClick={() => open("飞行里程", shown)}>
+            <span>
+              <GlobalOutlined />
+              累计里程
+            </span>
+            <strong>
+              {missingKm && missingKm === shown.length ? "待补充" : totals.km.toLocaleString("en-US") + " km"}
+            </strong>
+            {!missingKm && shown.length > 0 && (
+              <small>平均每趟 {Math.round(totals.km / shown.length).toLocaleString("en-US")} km</small>
+            )}
+            {missingKm > 0 && <small>{missingKm} 趟未计里程</small>}
+          </button>
+          <button className="rail-metric" disabled={!shown.length} onClick={() => open("起降机场", shown)}>
+            <span>
+              <EnvironmentOutlined />
+              起降机场
+            </span>
+            <strong>{new Set(shown.flatMap((f) => [airportName(f.from), airportName(f.to)])).size} 座</strong>
+            <small>按机场合并航站楼</small>
+            <Sparkline
+              values={annual.map(
+                (group) => new Set(group.flatMap((f) => [airportName(f.from), airportName(f.to)])).size,
+              )}
+            />
+          </button>
+        </div>
+      )}
       {!manage && shown.length > 0 && (
-        <FlightAnalytics key={year + "-" + airline + "-" + flights.length} rows={shown} year={year}>
+        <FlightAnalytics open={open} key={year + "-" + airline + "-" + flights.length} rows={shown} year={year}>
           <JourneyMap mode="flight" records={shown} />
         </FlightAnalytics>
       )}
@@ -161,25 +228,9 @@ export default function FlightLog({ initial, manage = false }: { initial: Flight
           )}
         </p>
       )}
-      {!manage && shown.length > 0 && (
-        <div className="airport-summary">
-          <section className="panel">
-            <div className="chart-head">
-              <h3>机场足迹</h3>
-              <span>本次筛选 · 起降次数</span>
-            </div>
-            {frequency.map(({ label: name, value: count }) => (
-              <div key={name} className="air-frequency">
-                <span>{name}</span>
-                <b>{count} 次</b>
-              </div>
-            ))}
-          </section>
-        </div>
-      )}
       {manage && shown.length > 0 && (
         <>
-          <div className="air-grid">
+          <div data-jump="历史航班" className="air-grid">
             <section className="panel">
               <div className="chart-head">
                 <h3>历史航班 · {shown.length} 次</h3>
@@ -225,7 +276,7 @@ export default function FlightLog({ initial, manage = false }: { initial: Flight
               ))}
             </section>
           </div>
-          <section className="panel boarding-passes">
+          <section data-jump="登机牌预览" className="panel boarding-passes">
             <div className="chart-head">
               <h3>登机牌预览</h3>
               <span>最新在前 · 倒序编号</span>
@@ -240,7 +291,7 @@ export default function FlightLog({ initial, manage = false }: { initial: Flight
       )}
     </div>
   );
-}
+});
 
 function BoardingPass({ flight: f, serial }: { flight: Flight; serial: number }) {
   const duration = elapsedMinutes(f);
@@ -288,6 +339,20 @@ function BoardingPass({ flight: f, serial }: { flight: Flight; serial: number })
         </div>
         <strong>{f.to}</strong>
       </div>
+      <TicketPreview
+        pass={{
+          code: f.number,
+          serial: String(serial).padStart(2, "0"),
+          carrier: f.airline,
+          from: f.from,
+          to: f.to,
+          date: f.date + " " + f.departure,
+          arrival: f.arrival + (f.arrival < f.departure ? " +1天" : ""),
+          seat: f.seat || "未填写",
+          category: f.cabin || "未填写",
+          fare: flightFare(f.fare),
+        }}
+      />
     </div>
   );
 }

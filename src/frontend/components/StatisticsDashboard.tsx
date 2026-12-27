@@ -14,8 +14,6 @@ import {
   type ChartPoint,
   EChart,
   ChartHead,
-  getTopFareOption,
-  getRankOption,
   trend,
   DistributionRing,
   distribution,
@@ -24,6 +22,10 @@ import {
 } from "./DashboardCharts";
 import { stationCityMap } from "../utils/stationCities";
 import SouthChinaSeaInset from "./SouthChinaSeaInset";
+import { ChartGroup } from "./ViewTools";
+import Sparkline from "./Sparkline";
+import { RailInsights, RailExtras } from "./RailInsights";
+import { WeekRadar } from "./TravelInsights";
 import JourneyMap from "./JourneyMap";
 import { Modal } from "antd";
 import * as echarts from "echarts/core";
@@ -98,6 +100,27 @@ export default function StatisticsDashboard({ records }: Props) {
       ),
     [selectedYear, trainType, sortedRecords],
   );
+  const openDetails = React.useCallback((title: string, nextRecords: TravelRecord[]) => {
+    if (!nextRecords?.length) return;
+    const nextState = {
+      title,
+      records: [...nextRecords].sort((a, b) => b.date.localeCompare(a.date)),
+    };
+
+    setDetailStack((current) => {
+      if (current.length) {
+        detailScrollRef.current[current.length - 1] = detailBodyRef.current?.scrollTop ?? 0;
+      }
+
+      if (current.length && current[current.length - 1]?.summary) {
+        detailScrollRef.current[current.length] = 0;
+        return [...current, nextState];
+      }
+
+      detailScrollRef.current = [0];
+      return [nextState];
+    });
+  }, []);
   const stats = getStats(filteredRecords);
   const byMonth = monthly || selectedYear !== "全部";
   const periods = byMonth ? Array.from({ length: 12 }, (_, i) => i + 1 + "月") : years;
@@ -112,55 +135,7 @@ export default function StatisticsDashboard({ records }: Props) {
     () => getCountSeries(filteredRecords, (record) => record.seat),
     [filteredRecords],
   );
-  const trainTypeDistribution = React.useMemo(
-    () => getCountSeries(filteredRecords, (record) => getTrainType(record.train)),
-    [filteredRecords],
-  );
-  const trainNumbers = React.useMemo(
-    () => getCountSeries(filteredRecords, (record) => record.train).slice(0, 10),
-    [filteredRecords],
-  );
-  const arrivalStations = React.useMemo(
-    () => getCountSeries(filteredRecords, (record) => record.to).slice(0, 10),
-    [filteredRecords],
-  );
-  const departureStations = React.useMemo(
-    () => getCountSeries(filteredRecords, (record) => record.from).slice(0, 10),
-    [filteredRecords],
-  );
-  const cities = React.useMemo(
-    () => getCountSeries(filteredRecords, (record) => normalizeCity(record.to, cityAreaIndex)).slice(0, 10),
-    [cityAreaIndex, filteredRecords],
-  );
-  const departureCities = React.useMemo(
-    () => getCountSeries(filteredRecords, (record) => normalizeCity(record.from, cityAreaIndex)).slice(0, 10),
-    [cityAreaIndex, filteredRecords],
-  );
-  const topRoutes = React.useMemo(
-    () => getCountSeries(filteredRecords, (record) => `${record.from} → ${record.to}`).slice(0, 10),
-    [filteredRecords],
-  );
-  const topFareRecords = React.useMemo(
-    () => [...filteredRecords].sort((a, b) => b.fare - a.fare).slice(0, 10),
-    [filteredRecords],
-  );
-  const topFareChartRecords = React.useMemo(() => [...topFareRecords].reverse(), [topFareRecords]);
-  const lowFareRecords = React.useMemo(
-    () => [...filteredRecords].sort((a, b) => a.fare - b.fare).slice(0, 10),
-    [filteredRecords],
-  );
-  const lowFareChartRecords = React.useMemo(() => [...lowFareRecords].reverse(), [lowFareRecords]);
-  const trainNumberOption = React.useMemo(() => getRankOption(trainNumbers, palette.blue), [trainNumbers]);
-  const arrivalStationOption = React.useMemo(() => getRankOption(arrivalStations, palette.blue), [arrivalStations]);
-  const departureStationOption = React.useMemo(
-    () => getRankOption(departureStations, palette.violet),
-    [departureStations],
-  );
-  const cityOption = React.useMemo(() => getRankOption(cities, palette.blue), [cities]);
-  const departureCityOption = React.useMemo(() => getRankOption(departureCities, palette.violet), [departureCities]);
-  const routeOption = React.useMemo(() => getRankOption(topRoutes, palette.blue, 120), [topRoutes]);
-  const topFareOption = React.useMemo(() => getTopFareOption(topFareChartRecords), [topFareChartRecords]);
-  const lowFareOption = React.useMemo(() => getTopFareOption(lowFareChartRecords), [lowFareChartRecords]);
+  const cityOf = React.useCallback((station: string) => normalizeCity(station, cityAreaIndex), [cityAreaIndex]);
   const visitedCitySummary = React.useMemo(
     () => getVisitedCitySummary(filteredRecords, cityAreaIndex),
     [cityAreaIndex, filteredRecords],
@@ -256,32 +231,33 @@ export default function StatisticsDashboard({ records }: Props) {
               : "暂无匹配行程"}
           </p>
         </div>
-        <div className="rail-filters">
-          <label>
-            <CalendarOutlined />
-            <select aria-label="年份" value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)}>
-              <option value="全部">全部年份</option>
-              {[...years].reverse().map((y) => (
-                <option key={y} value={y}>
-                  {y} 年
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <FilterOutlined />
-            <select aria-label="车次类型" value={trainType} onChange={(e) => setTrainType(e.target.value)}>
-              <option value="">全部车型</option>
-              {Array.from(new Set(records.map((r) => getTrainType(r.train))))
-                .sort()
-                .map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-            </select>
-          </label>
-        </div>
       </div>
-      <div className="dashboard-wide rail-metrics">
+      <div className="rail-filters dashboard-wide">
+        <strong>铁路看板</strong>
+        <label>
+          <CalendarOutlined />
+          <select aria-label="年份" value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)}>
+            <option value="全部">全部年份</option>
+            {[...years].reverse().map((y) => (
+              <option key={y} value={y}>
+                {y} 年
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <FilterOutlined />
+          <select aria-label="车次类型" value={trainType} onChange={(e) => setTrainType(e.target.value)}>
+            <option value="">全部车型</option>
+            {Array.from(new Set(records.map((r) => getTrainType(r.train))))
+              .sort()
+              .map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+          </select>
+        </label>
+      </div>
+      <div data-jump="行程概览" className="dashboard-wide rail-metrics">
         <Metric
           icon={<ScheduleOutlined />}
           label="累计行程"
@@ -324,7 +300,7 @@ export default function StatisticsDashboard({ records }: Props) {
         <section className="panel dashboard-wide">暂无匹配行程，请调整年份或车型。</section>
       ) : (
         <>
-          <div className="dashboard-wide rail-feature">
+          <div data-jump="年度趋势与席别" className="dashboard-wide rail-feature">
             <section className="panel">
               <div className="chart-head">
                 <h3>出行与支出趋势</h3>
@@ -354,24 +330,32 @@ export default function StatisticsDashboard({ records }: Props) {
               <DistributionRing points={seatDistribution} onSelect={showSeat} />
             </section>
           </div>
-          <div className="dashboard-wide rail-patterns">
-            {dimensions.map(({ title, labels, index, color }) => {
-              const groups = labels.map((_, i) => filteredRecords.filter((r) => index(r) === i));
-              return (
-                <section key={title} className="panel">
-                  <ChartHead title={title} desc="行程数 · 次" />
-                  <EChart
-                    option={distribution(
-                      labels,
-                      groups.map((g) => g.length),
-                      color,
+          <ChartGroup title="出行规律">
+            <div className="dashboard-wide rail-patterns">
+              {dimensions.map(({ title, labels, index, color }, dimension) => {
+                const groups = labels.map((_, i) => filteredRecords.filter((r) => index(r) === i));
+                return (
+                  <section key={title} className="panel">
+                    <ChartHead title={title} desc="行程数 · 次" />
+                    {dimension === 1 ? (
+                      <WeekRadar labels={labels} groups={groups} open={openDetails} />
+                    ) : (
+                      <EChart
+                        clickLabels={labels}
+                        option={distribution(
+                          labels,
+                          groups.map((g) => g.length),
+                          color,
+                          dimension === 0 ? "smooth" : "step",
+                        )}
+                        onChartClick={(p) => openDetails(title + " · " + p.name, groups[Number(p.dataIndex)])}
+                      />
                     )}
-                    onChartClick={(p) => openDetails(title + " · " + p.name, groups[Number(p.dataIndex)])}
-                  />
-                </section>
-              );
-            })}
-          </div>
+                  </section>
+                );
+              })}
+            </div>
+          </ChartGroup>
           <JourneyMap key={selectedYear + trainType} mode="train" records={filteredRecords} />
           <ActivityGrid hours={dimensions[0]} week={dimensions[1]} records={filteredRecords} open={openDetails} />
           <div className="dashboard-wide rail-breakdown">
@@ -392,7 +376,7 @@ export default function StatisticsDashboard({ records }: Props) {
               );
             })}
           </div>
-          <section className="panel chart-panel dashboard-wide travel-map-panel">
+          <section data-jump="城市地图" className="panel chart-panel dashboard-wide travel-map-panel">
             <ChartHead title="到过的城市地图" desc="按住 Ctrl 或 ⌘ 滚轮缩放" />
             <div className="travel-map-stage">
               <div className="map-viewport">
@@ -435,128 +419,15 @@ export default function StatisticsDashboard({ records }: Props) {
             </div>
           </section>
 
-          <section className="panel chart-panel">
-            <ChartHead title="车次类型占比" desc={trainTypeDistribution.length + " 种车次类型"} />
-            <DistributionRing
-              points={trainTypeDistribution}
-              onSelect={(label) =>
-                openDetails(
-                  label + "明细",
-                  filteredRecords.filter((record) => getTrainType(record.train) === label),
-                )
-              }
-            />
-          </section>
-
-          <section className="panel chart-panel">
-            <ChartHead title="单趟车次乘坐" desc="Top 10" />
-            <EChart
-              option={trainNumberOption}
-              compact
-              onChartClick={(params) =>
-                openDetails(
-                  `${params.name || "车次"} 明细`,
-                  filteredRecords.filter((record) => record.train === params.name),
-                )
-              }
-            />
-          </section>
-
-          <section className="panel chart-panel">
-            <ChartHead title="热门到达车站" desc="Top 10" />
-            <EChart
-              option={arrivalStationOption}
-              compact
-              onChartClick={(params) =>
-                openDetails(
-                  `到达 ${params.name || "车站"} 明细`,
-                  filteredRecords.filter((record) => record.to === params.name),
-                )
-              }
-            />
-          </section>
-
-          <section className="panel chart-panel">
-            <ChartHead title="热门出发车站" desc="Top 10" />
-            <EChart
-              option={departureStationOption}
-              compact
-              onChartClick={(params) =>
-                openDetails(
-                  `出发 ${params.name || "车站"} 明细`,
-                  filteredRecords.filter((record) => record.from === params.name),
-                )
-              }
-            />
-          </section>
-
-          <section className="panel chart-panel">
-            <ChartHead title="热门到达城市" desc="Top 10" />
-            <EChart
-              option={cityOption}
-              compact
-              onChartClick={(params) =>
-                openDetails(
-                  `到达 ${params.name || "城市"} 明细`,
-                  filteredRecords.filter((record) => normalizeCity(record.to, cityAreaIndex) === params.name),
-                )
-              }
-            />
-          </section>
-
-          <section className="panel chart-panel">
-            <ChartHead title="热门出发城市" desc="Top 10" />
-            <EChart
-              option={departureCityOption}
-              compact
-              onChartClick={(params) =>
-                openDetails(
-                  `出发 ${params.name || "城市"} 明细`,
-                  filteredRecords.filter((record) => normalizeCity(record.from, cityAreaIndex) === params.name),
-                )
-              }
-            />
-          </section>
-
-          <section className="panel chart-panel">
-            <ChartHead title="高频线路" desc="Top 10" />
-            <EChart
-              option={routeOption}
-              compact
-              onChartClick={(params) =>
-                openDetails(
-                  `${params.name || "线路"}明细`,
-                  filteredRecords.filter((record) => `${record.from} → ${record.to}` === params.name),
-                )
-              }
-            />
-          </section>
-
-          <section className="panel chart-panel">
-            <ChartHead title="单次最贵票价" desc="Top 10" />
-            <EChart
-              option={topFareOption}
-              compact
-              onChartClick={(params) => {
-                const record = topFareChartRecords[params.dataIndex ?? -1];
-                if (record) openDetails(`${record.train} ${record.from} → ${record.to}`, [record]);
-              }}
-            />
-          </section>
-
-          <section className="panel chart-panel">
-            <ChartHead title="单次最低票价" desc="Top 10" />
-            <EChart
-              option={lowFareOption}
-              compact
-              onChartClick={(params) => {
-                const record = lowFareChartRecords[params.dataIndex ?? -1];
-                if (record) openDetails(`${record.train} ${record.from} → ${record.to}`, [record]);
-              }}
-            />
-          </section>
-
-          <section className="panel list-panel recent-panel">
+          <RailInsights rows={filteredRecords} cityOf={cityOf} typeOf={getTrainType} open={openDetails} />
+          <RailExtras
+            rows={filteredRecords}
+            history={sortedRecords}
+            cityOf={cityOf}
+            year={selectedYear}
+            open={openDetails}
+          />
+          <section data-jump="行程明细" className="panel dashboard-wide recent-panel">
             <div className="panel-head">
               <div>
                 <p className="section-label">最近记录</p>
@@ -644,27 +515,6 @@ export default function StatisticsDashboard({ records }: Props) {
       seat + " 明细",
       filteredRecords.filter((r) => r.seat === seat),
     );
-  }
-
-  function openDetails(title: string, nextRecords: TravelRecord[]) {
-    const nextState = {
-      title,
-      records: [...nextRecords].sort((a, b) => b.date.localeCompare(a.date)),
-    };
-
-    setDetailStack((current) => {
-      if (current.length) {
-        detailScrollRef.current[current.length - 1] = detailBodyRef.current?.scrollTop ?? 0;
-      }
-
-      if (current.length && current[current.length - 1]?.summary) {
-        detailScrollRef.current[current.length] = 0;
-        return [...current, nextState];
-      }
-
-      detailScrollRef.current = [0];
-      return [nextState];
-    });
   }
 
   function openSummary(title: string, summary: SummaryPoint[]) {
@@ -972,11 +822,6 @@ function Metric({
   values: number[];
   onClick: () => void;
 }) {
-  const max = Math.max(...values, 1);
-  const points = values
-    .map((v, i) => [(i * 108) / Math.max(values.length - 1, 1), 36 - (32 * v) / max].join(","))
-    .join(" ");
-  const id = React.useId();
   return (
     <button className="rail-metric" onClick={onClick}>
       <span>
@@ -985,16 +830,7 @@ function Metric({
       </span>
       <strong>{value}</strong>
       <small>{note}</small>
-      <svg className="spark" aria-hidden="true" viewBox="0 0 108 42">
-        <defs>
-          <linearGradient id={id} x2="0" y2="1">
-            <stop stopColor="currentColor" stopOpacity=".36" />
-            <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <polygon points={"0,42 " + points + " 108,42"} fill={"url(#" + id + ")"} />
-        <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-      </svg>
+      <Sparkline values={values} />
     </button>
   );
 }

@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Modal } from "antd";
+import { ChartGroup } from "@/src/frontend/components/ViewTools";
+import { Calendar, Clock, WeekRadar, Stations, Flows } from "@/src/frontend/components/TravelInsights";
+import * as echarts from "echarts/core";
+import { TreemapChart } from "echarts/charts";
 import {
   ActivityGrid,
   ChartHead,
@@ -9,11 +12,9 @@ import {
   EChart,
   distribution,
   getCountSeries,
-  getRankOption,
-  getTopFareOption,
   trend,
 } from "@/src/frontend/components/DashboardCharts";
-import { palette } from "@/src/frontend/utils/chartTheme";
+import { palette, chartTooltip } from "@/src/frontend/utils/chartTheme";
 import { flightFare, elapsedMinutes, airportName, type Flight } from "./flights";
 
 const hours = {
@@ -35,16 +36,9 @@ const buckets = [
   },
 ];
 
-const rankings = [
-  { title: "出发机场", key: (f: Flight) => airportName(f.from), color: palette.blue },
-  { title: "到达机场", key: (f: Flight) => airportName(f.to), color: palette.violet },
-  {
-    title: "常飞航线",
-    key: (f: Flight) => [airportName(f.from), airportName(f.to)].sort().join(" ↔ "),
-    color: palette.teal,
-  },
-];
-
+echarts.use([TreemapChart]);
+const priceLabels = ["<500", "500–999", "1000–1499", "1500–1999", "2000–2999", "≥3000"];
+const route = (f: Flight) => [airportName(f.from), airportName(f.to)].sort().join(" ↔ ");
 function hasFare(f: Flight): f is Flight & { fare: number } {
   return f.fare !== undefined;
 }
@@ -57,13 +51,14 @@ export default function FlightAnalytics({
   rows,
   year,
   children,
+  open,
 }: {
   rows: Flight[];
   year: string;
   children: ReactNode;
+  open: (title: string, flights: Flight[]) => void;
 }) {
   const [monthly, setMonthly] = useState(false);
-  const [detail, setDetail] = useState<{ title: string; flights: Flight[] } | null>(null);
   const byMonth = monthly || !!year;
   const years = rows.map((f) => Number(f.date.slice(0, 4)));
   const first = Math.min(...years);
@@ -85,12 +80,20 @@ export default function FlightAnalytics({
   );
   const low = priced[0]?.fare,
     high = priced.at(-1)?.fare;
-  function open(title: string, flights: Flight[]) {
-    if (flights?.length) setDetail({ title, flights });
-  }
+  const frequency = getCountSeries(
+    rows.flatMap((f) => [f.from, f.to]),
+    airportName,
+  );
+  const airportDetails = (name: string) =>
+    open(
+      name + " · 起降明细",
+      rows.filter((f) => airportName(f.from) === name || airportName(f.to) === name),
+    );
+  const longest = [...rows].sort((a, b) => elapsedMinutes(b) - elapsedMinutes(a));
+  const flightsByRoute = getCountSeries(rows, route).slice(0, 10);
   return (
     <div className="dashboard-grid flight-analytics">
-      <div className="dashboard-wide rail-metrics fare-metrics">
+      <div data-jump="费用概览" className="dashboard-wide rail-metrics fare-metrics">
         {[
           { title: "累计支出", value: total, note: priced.length + " / " + rows.length + " 趟已填票价", items: priced },
           { title: "平均票价", value: total / (priced.length || 1), note: "仅统计已填票价", items: priced },
@@ -110,7 +113,7 @@ export default function FlightAnalytics({
           </button>
         ))}
       </div>
-      <div className="dashboard-wide rail-feature">
+      <div data-jump="飞行趋势" className="dashboard-wide rail-feature">
         <section className="panel">
           <div className="chart-head">
             <h3>飞行次数与用时</h3>
@@ -127,6 +130,7 @@ export default function FlightAnalytics({
             )}
           </div>
           <EChart
+            clickLabels={periods}
             option={trend(
               periods,
               groups.map((g) => g.length),
@@ -144,6 +148,7 @@ export default function FlightAnalytics({
           <ChartHead title="航空公司占比" desc={airlines.length + " 家航司"} />
           <DistributionRing
             points={airlines}
+            onTotal={() => open("航空公司", rows)}
             onSelect={(name) =>
               open(
                 name,
@@ -153,11 +158,12 @@ export default function FlightAnalytics({
           />
         </section>
       </div>
-      <div className="dashboard-wide rail-feature">
+      <div data-jump="支出与舱位" className="dashboard-wide rail-feature">
         <section className="panel">
           <ChartHead title="机票支出趋势" desc={byMonth ? "按月 · 已填票价" : "按年 · 已填票价"} />
           {priced.length ? (
             <EChart
+              clickLabels={periods}
               option={trend(
                 periods,
                 costs.map((g) => g.length),
@@ -176,6 +182,7 @@ export default function FlightAnalytics({
           {cabinRows.length ? (
             <DistributionRing
               points={cabinPoints}
+              onTotal={() => open("舱位明细", cabinRows)}
               onSelect={(name) =>
                 open(
                   name,
@@ -189,109 +196,212 @@ export default function FlightAnalytics({
         </section>
       </div>
       {!!priced.length && (
-        <div className="dashboard-wide rail-patterns flight-ranks">
-          <section className="panel">
+        <>
+          <section data-jump="票价分布" className="panel flight-price">
             <ChartHead title="票价分布（整元）" desc="已填票价 · 次" />
             <EChart
+              clickLabels={priceLabels}
               option={distribution(
-                ["<500", "500–999", "1000–1499", "1500–1999", "2000–2999", "≥3000"],
+                priceLabels,
                 bins.map((g) => g.length),
                 palette.violet,
+                "step",
               )}
               onChartClick={(p) => open("票价分布 · " + p.name, bins[Number(p.dataIndex)])}
             />
           </section>
+          <section className="panel">
+            <ChartHead title="各航司机票支出" desc="合计 · 元" />
+            <div className="carrier-spend">
+              {getCountSeries(priced, (f) => f.airline)
+                .map(({ label }) => {
+                  const items = priced.filter((f) => f.airline === label);
+                  return { label, items, cost: sumFare(items) };
+                })
+                .sort((a, b) => b.cost - a.cost)
+                .map(({ label, items, cost }) => (
+                  <button key={label} onClick={() => open(label + " · 机票支出", items)}>
+                    <span>{label}</span>
+                    <i>
+                      <i style={{ width: (total ? (cost / total) * 100 : 0) + "%" }} />
+                    </i>
+                    <b>{flightFare(cost)}</b>
+                  </button>
+                ))}
+            </div>
+          </section>
           {[
-            { title: "单次最贵票价", list: priced.slice(-10) },
-            { title: "单次最低票价", list: priced.slice(0, 10).reverse() },
-          ].map(({ title, list }) => (
-            <section className="panel" key={title}>
+            { title: "单次最贵票价", list: priced.slice(-10).reverse() },
+            { title: "单次最低票价", list: priced.slice(0, 10) },
+          ].map(({ title, list }, i) => (
+            <section
+              className={"panel rail-board " + (i ? "low" : "high")}
+              key={title}
+              data-jump={i ? undefined : "票价排行"}
+            >
               <ChartHead title={title} desc="Top 10" />
-              <EChart
-                compact
-                option={getTopFareOption(
-                  list.map((f) => ({ ...f, train: f.number })),
-                  flightFare,
-                )}
-                onChartClick={(p) => open(title, [list[Number(p.dataIndex)]])}
-              />
+              {list.map((f, j) => (
+                <button key={f.date + f.number} onClick={() => open(title + " · " + f.number, [f])}>
+                  <i>{String(j + 1).padStart(2, "0")}</i>
+                  <b>{f.number}</b>
+                  <span>
+                    {airportName(f.from)} → {airportName(f.to)}
+                  </span>
+                  <time>{f.date}</time>
+                  <strong>{flightFare(f.fare)}</strong>
+                </button>
+              ))}
             </section>
           ))}
-        </div>
+        </>
       )}
       {children}
-      <div className="dashboard-wide rail-patterns">
-        {buckets.map(({ title, labels, index, color }) => {
-          const bins = labels.map((_, i) => rows.filter((f) => index(f) === i));
-          return (
-            <section key={title} className="panel">
-              <ChartHead title={title} desc="航班数 · 次" />
-              <EChart
-                option={distribution(
-                  labels,
-                  bins.map((g) => g.length),
-                  color,
+      <ChartGroup title="飞行规律">
+        <div className="dashboard-wide rail-patterns">
+          {buckets.map(({ title, labels, index, color }, i) => {
+            const bins = labels.map((_, i) => rows.filter((f) => index(f) === i));
+            return (
+              <section key={title} className="panel">
+                <ChartHead title={title} desc="航班数 · 次" />
+                {i === 1 ? (
+                  <WeekRadar labels={labels} groups={bins} open={open} />
+                ) : (
+                  <EChart
+                    clickLabels={labels}
+                    option={distribution(
+                      labels,
+                      bins.map((g) => g.length),
+                      color,
+                      i === 0 ? "smooth" : "step",
+                    )}
+                    onChartClick={(p) => open(title + " · " + p.name, bins[Number(p.dataIndex)])}
+                  />
                 )}
-                onChartClick={(p) => open(title + " · " + p.name, bins[Number(p.dataIndex)])}
-              />
-            </section>
-          );
-        })}
-      </div>
+              </section>
+            );
+          })}
+        </div>
+      </ChartGroup>
       <ActivityGrid hours={hours} week={week} title="起飞热力图" records={rows} open={open} />
-      <div className="dashboard-wide rail-patterns flight-ranks">
-        {rankings.map(({ title, key, color }) => {
-          const points = getCountSeries(rows, key).slice(0, 10);
-          const route = title === "常飞航线";
-          return (
-            <section key={title} className="panel">
-              <ChartHead title={title} desc={route ? "往返合并 · Top 10" : "按次数 · Top 10"} />
-              <EChart
-                option={getRankOption(points, color, route ? 164 : 102)}
-                onChartClick={(p) =>
+      <ChartGroup title="机场与航线排行">
+        <div className="dashboard-grid">
+          {(["from", "to"] as const).map((side) => {
+            const title = side === "from" ? "出发机场" : "到达机场";
+            const name = (f: Flight) => airportName(f[side]);
+            return (
+              <section className="panel" key={side}>
+                <ChartHead title={title} desc="按次数 · Top 10" />
+                <Stations
+                  points={getCountSeries(rows, name).slice(0, 10)}
+                  select={(label) =>
+                    open(
+                      title + " · " + label,
+                      rows.filter((f) => name(f) === label),
+                    )
+                  }
+                />
+              </section>
+            );
+          })}
+          <Flows rows={rows} normalize={airportName} title="航线流向" open={open} />
+          <section className="panel rail-tree" data-jump="机场足迹">
+            <ChartHead title="机场足迹" desc="按起降次数 · 合并航站楼" />
+            <EChart
+              option={{
+                tooltip: { ...chartTooltip, renderMode: "richText", formatter: "{b} · {c} 次" },
+                media: [
+                  {
+                    query: { maxWidth: 420 },
+                    option: {
+                      series: [
+                        {
+                          label: {
+                            fontSize: 11,
+                            lineHeight: 14,
+                            overflow: "break",
+                            formatter: (p: { name: string; value: number }) => p.name + "\n" + p.value + " 次",
+                          },
+                        },
+                      ],
+                    },
+                  },
+                  { option: { series: [{ label: { fontSize: 13, lineHeight: 20, formatter: "{b}\n{c} 次" } }] } },
+                ],
+                series: [
+                  {
+                    type: "treemap",
+                    roam: false,
+                    nodeClick: false,
+                    breadcrumb: { show: false },
+                    top: 4,
+                    left: 0,
+                    bottom: 0,
+                    right: 0,
+                    itemStyle: { gapWidth: 4, borderWidth: 0, borderColor: "#101c31", borderRadius: 6 },
+                    label: {
+                      formatter: "{b}\n{c} 次",
+                      fontSize: 13,
+                      color: "#eefaff",
+                      lineHeight: 20,
+                      textBorderWidth: 0,
+                    },
+                    data: frequency.map(({ label, value }, i) => ({
+                      name: label,
+                      value,
+                      itemStyle: { color: ["#16736f", "#23556f", "#2b698d", "#305599", "#435086"][i % 5] },
+                    })),
+                  },
+                ],
+              }}
+              onChartClick={(p) => airportDetails(String(p.name))}
+            />
+            <div className="tree-key">
+              {frequency.map(({ label, value }) => (
+                <button key={label} onClick={() => airportDetails(label)}>
+                  {label} <b>{value}</b>
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="panel rail-board">
+            <ChartHead title="常飞航线" desc="往返合并 · Top 10" />
+            {flightsByRoute.map(({ label, value }, i) => (
+              <button
+                key={label}
+                onClick={() =>
                   open(
-                    String(p.name),
-                    rows.filter((f) => key(f) === p.name),
+                    label,
+                    rows.filter((f) => route(f) === label),
                   )
                 }
-              />
-            </section>
-          );
-        })}
-      </div>
-      <Modal
-        open={!!detail}
-        title={detail?.title + "（" + detail?.flights.length + " 趟）"}
-        footer={null}
-        onCancel={() => setDetail(null)}
-        width={620}
-      >
-        <div className="detail-list">
-          {detail?.flights.map((f) => (
-            <article className="record" key={f.date + f.number}>
-              <div>
-                <strong>
-                  {f.from} → {f.to}
-                </strong>
-                <div className="meta">
-                  {f.date} · {f.airline} {f.number}
-                </div>
-                <div className="meta">
-                  {f.departure} — {f.arrival}
-                  {f.arrival < f.departure ? " 次日" : ""}
-                </div>
-              </div>
-              <div className="price">
-                {flightFare(f.fare)}
-                <div className="meta">
-                  {f.cabin || "舱位未填"} · {f.seat || "座位未填"}
-                </div>
-                <div className="meta">{elapsedMinutes(f)} 分钟</div>
-              </div>
-            </article>
-          ))}
+              >
+                <i>{String(i + 1).padStart(2, "0")}</i>
+                <span>{label}</span>
+                <strong>{value} 次</strong>
+              </button>
+            ))}
+          </section>
         </div>
-      </Modal>
+      </ChartGroup>
+      <ChartGroup title="飞行档案">
+        <div className="dashboard-grid rail-extras">
+          <Calendar rows={rows} open={open} title="年度飞行日历" />
+          <Clock rows={rows} open={open} title="起飞时钟" departure={(f) => f.departure} />
+          <section className="panel rail-board">
+            <ChartHead title="单程用时排行" desc="起降时间差 · Top 10" />
+            {longest.slice(0, 10).map((f, i) => (
+              <button key={f.date + f.number} onClick={() => open(f.number + " · 用时明细", [f])}>
+                <i>{String(i + 1).padStart(2, "0")}</i>
+                <b>{f.number}</b>
+                <span>
+                  {airportName(f.from)} → {airportName(f.to)}
+                </span>
+                <strong>{elapsedMinutes(f)} 分钟</strong>
+              </button>
+            ))}
+          </section>
+        </div>
+      </ChartGroup>
     </div>
   );
 }

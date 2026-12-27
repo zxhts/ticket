@@ -1,4 +1,5 @@
 "use client";
+import { MapSize } from "./ViewTools";
 import React from "react";
 import { PlusOutlined, MinusOutlined, AimOutlined } from "@ant-design/icons";
 import { fmtMoney } from "../utils/travel";
@@ -35,6 +36,7 @@ export type ChartPoint = {
 type ChartClickParams = {
   name?: string;
   seriesName?: string;
+  dataType?: string;
   dataIndex?: number;
   data?: {
     name?: string;
@@ -53,11 +55,13 @@ export function EChart({
   option,
   compact = false,
   mapChart = false,
+  clickLabels,
   onChartClick,
 }: {
   option: EChartsCoreOption;
   compact?: boolean;
   mapChart?: boolean;
+  clickLabels?: string[];
   onChartClick?: (params: ChartClickParams) => void;
 }) {
   const chartRef = React.useRef<HTMLDivElement | null>(null);
@@ -70,7 +74,15 @@ export function EChart({
     if (!chartRef.current) return;
     const chart = echarts.init(chartRef.current, chartTheme, { renderer: "svg" });
     instanceRef.current = chart;
-    chart.on("click", (params) => clickRef.current?.(params as ChartClickParams));
+    if (clickLabels) {
+      // Make the whole category tappable, including the space under a small marker.
+      chart.getZr().on("click", ({ offsetX, offsetY }) => {
+        if (!chart.containPixel({ gridIndex: 0 }, [offsetX, offsetY])) return;
+        const index = chart.convertFromPixel({ xAxisIndex: 0 }, offsetX);
+        if (typeof index === "number" && clickLabels[index])
+          clickRef.current?.({ name: clickLabels[index], dataIndex: index });
+      });
+    } else chart.on("click", (params) => clickRef.current?.(params as ChartClickParams));
 
     const unbind = bindChartViewport(chart);
     return () => {
@@ -79,11 +91,11 @@ export function EChart({
       chart.dispose();
       instanceRef.current = null;
     };
-  }, []);
+  }, [clickLabels]);
 
   React.useEffect(() => {
     instanceRef.current?.setOption(option, true);
-  }, [option]);
+  }, [option, clickLabels]);
 
   function zoom(factor: number) {
     const chart = instanceRef.current;
@@ -116,6 +128,7 @@ export function EChart({
           >
             <AimOutlined />
           </button>
+          <MapSize />
         </div>
       )}
     </>
@@ -230,7 +243,12 @@ function gradient(color: string) {
   ]);
 }
 
-export function distribution(labels: string[], values: number[], color: string): EChartsCoreOption {
+export function distribution(
+  labels: string[],
+  values: number[],
+  color: string,
+  shape: "bar" | "smooth" | "step" = "bar",
+): EChartsCoreOption {
   const baseOption = {
     tooltip: getBaseTooltip(),
     grid: { top: 24, left: 32, right: 6, bottom: 28 },
@@ -238,7 +256,18 @@ export function distribution(labels: string[], values: number[], color: string):
     yAxis: { type: "value", minInterval: 1, ...axisStyle, splitLine: splitLineStyle },
     series: [
       {
-        type: "bar",
+        type: shape === "bar" ? "bar" : "line",
+        ...(shape === "bar"
+          ? {}
+          : {
+              smooth: shape === "smooth" ? 0.28 : false,
+              step: shape === "step" ? "middle" : false,
+              symbol: "circle",
+              symbolSize: 10,
+              showAllSymbol: true,
+              lineStyle: { width: 2.5, color },
+              areaStyle: { color: gradient(color), opacity: 0.37 },
+            }),
         name: "行程数",
         data: values,
         barMaxWidth: 28,
@@ -310,7 +339,15 @@ export function trend(
   };
 }
 
-export function DistributionRing({ points, onSelect }: { points: ChartPoint[]; onSelect: (label: string) => void }) {
+export function DistributionRing({
+  points,
+  onSelect,
+  onTotal,
+}: {
+  points: ChartPoint[];
+  onSelect: (label: string) => void;
+  onTotal?: () => void;
+}) {
   const total = points.reduce((sum, p) => sum + p.value, 0);
   const option = React.useMemo<EChartsCoreOption>(
     () => ({
@@ -336,12 +373,20 @@ export function DistributionRing({ points, onSelect }: { points: ChartPoint[]; o
       <div className="ring-chart">
         <EChart option={option} onChartClick={(p) => onSelect(String(p.name))} />
         <div className="ring-total">
-          <strong>{total}</strong>总行程
+          {onTotal ? (
+            <button className="ring-center" onClick={onTotal}>
+              <strong>{total}</strong>总行程
+            </button>
+          ) : (
+            <>
+              <strong>{total}</strong>总行程
+            </>
+          )}
         </div>
       </div>
       <div className="ring-legend">
         {points.map((point, i) => (
-          <button key={point.label} onClick={() => onSelect(point.label)}>
+          <button key={point.label} disabled={!point.value} onClick={() => onSelect(point.label)}>
             <i style={{ background: chartColors[i % chartColors.length] }} />
             {point.label}
             <b>{point.value}</b>
@@ -372,7 +417,7 @@ export function ActivityGrid<T>({
   );
   const max = Math.max(1, ...cells.flat().map((rows) => rows.length));
   return (
-    <section className="panel dashboard-wide">
+    <section data-jump="出行热力图" className="panel dashboard-wide">
       <ChartHead title={title} desc="颜色越亮，出发次数越多" />
       <div className="rail-heat">
         <span />
