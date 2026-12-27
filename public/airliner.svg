@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 174">
+  <defs>
+    <linearGradient id="skin" x2="0" y2="1">
+      <stop stop-color="#75bcff"/><stop offset=".18" stop-color="#e2f7ff"/>
+      <stop offset=".45" stop-color="#8fcaff"/><stop offset=".68" stop-color="#417bd3"/>
+      <stop offset=".9" stop-color="#163675"/><stop offset="1" stop-color="#4195ef"/>
+    </linearGradient>
+    <linearGradient id="wing" x2=".3" y2="1">
+      <stop stop-color="#86eeff"/><stop offset=".36" stop-color="#367ae0"/><stop offset="1" stop-color="#102967"/>
+    </linearGradient>
+    <linearGradient id="trail">
+      <stop stop-color="#237cf8" stop-opacity="0"/><stop offset="1" stop-color="#62deff"/>
+    </linearGradient>
+    <pattern id="windows" width="8" height="6" patternUnits="userSpaceOnUse">
+      <rect x="1" y=".5" width="3.7" height="5" rx="1.6" fill="#113774"/>
+    </pattern>
+    <g id="engine">
+      <path d="M0 4 21 0H47V24H21L0 18Z" fill="url(#skin)"/>
+      <ellipse cx="47" cy="12" rx="6" ry="12" fill="#10264e" stroke="#9cdfff" stroke-width="2"/>
+      <ellipse cx="46" cy="12" rx="2" ry="5" fill="#4176be"/>
+    </g>
+  </defs>
+  <g transform="rotate(-7 425 86)">
+    <path d="M0 79H356M34 107H485" stroke="url(#trail)" stroke-width="7" opacity=".14"/>
+    <path d="M0 79H356M34 107H485M90 88H370M123 101H435" stroke="url(#trail)" stroke-width="1.6"/>
+    <path d="M24 65H294M124 57H262M21 115H322M140 124H398M651 94H803M716 86H785" stroke="url(#trail)" opacity=".45"/>
+    <path d="M505 74 420 27 407 14 417 14 438 24 564 72Z" fill="url(#wing)" stroke="#539fe9"/>
+    <use href="#engine" x="511" y="48"/>
+    <path d="M338 80 301 12Q316 10 326 14L408 76Z" fill="url(#wing)" stroke="#84d9ff"/>
+    <path d="M322 44 353 39 341 48 326 52Z" fill="#89eeff"/>
+    <path d="M305 76Q356 69 440 66H635Q661 66 678 80Q699 86 695 94Q689 105 640 106H450Q389 105 305 80Z" fill="url(#skin)" stroke="#83caff"/>
+    <path d="M319 80Q410 93 510 92H690Q638 104 484 102Q393 100 319 80" fill="#1754aa"/>
+    <path d="M356 87Q457 99 676 94" fill="none" stroke="#52e7ff" stroke-width="2"/>
+    <path d="M650 73 666 74 677 81H656Z M641 73H647L651 81H641Z" fill="#092458"/>
+    <path d="M386 78H462V84H386ZM483 78H605V84H483Z" fill="url(#windows)"/>
+    <g fill="none" stroke="#4373ae"><rect x="614" y="73" width="10" height="19" rx="2"/><rect x="468" y="73" width="8" height="18" rx="2"/></g>
+    <path d="M359 81 284 103 275 101 324 79Z" fill="url(#wing)" stroke="#77bbff"/>
+    <path d="M494 95 549 94 515 116 484 116Z" fill="#225097"/>
+    <use href="#engine" x="475" y="103"/>
+    <path d="M526 91Q514 88 470 90L319 136 298 127 306 144 338 145 490 109Z" fill="url(#wing)" stroke="#74caff"/>
+    <path d="M325 140 468 99" stroke="#8fdfff"/>
+  </g>
+</svg>

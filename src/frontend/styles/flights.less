@@ -15,28 +15,36 @@
 }
 .flight-log {
   .rail-hero {
-    background: none;
+    background: url(/airliner.svg) 62% center / min(65%, 830px) 100% no-repeat;
     margin-bottom: 16px;
-    position: relative;
-    overflow: hidden;
   }
-  .air-trail {
-    position: absolute;
-    right: 12%;
-    top: 46%;
-    width: 55%;
-    height: 82px;
-    border-top: 2px dashed #4f8fe7;
-    transform: rotate(-7deg);
-    border-radius: 50%;
-    svg {
-      position: absolute;
-      right: 8%;
-      top: -32px;
-      width: 78px;
-      transform: rotate(13deg);
-      color: #84dfff;
-      filter: drop-shadow(0 0 16px #3498ff);
+  .boarding-passes {
+    margin-top: 16px;
+    .ticket {
+      overflow-wrap: anywhere;
+    }
+    .ticket-body {
+      grid-template-columns: 1fr 1fr;
+    }
+    .ticket-meta strong {
+      font-size: 22px;
+      font-variant-numeric: tabular-nums;
+    }
+    .ticket-meta:nth-child(even) {
+      text-align: right;
+    }
+    .ticket-footer {
+      gap: 6px;
+    }
+    .pass-duration {
+      display: grid;
+      justify-items: center;
+      color: @rail-muted;
+      font-size: 12px;
+      svg {
+        width: 24px;
+        color: #45dfd4;
+      }
     }
   }
   .rail-metric strong {
@@ -156,13 +164,9 @@
     }
   }
   @media (max-width: 680px) {
-    .air-trail {
-      right: 1%;
-      width: 48%;
-      svg {
-        width: 50px;
-        top: -23px;
-      }
+    .rail-hero {
+      background-position: right center;
+      background-size: 55% auto;
     }
     .rail-metric strong {
       font-size: clamp(16px, 4.8vw, 22px);
@@ -290,6 +294,138 @@
     }
     .rail-donut .echart-box {
       height: 170px;
+    }
+  }
+}
+
+.flight-log {
+  .air-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .air-grid article {
+    grid-template-columns: 1.1fr 1fr 0.4fr 1fr auto auto;
+  }
+  .flight-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .flight-actions button {
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+  .airport-summary {
+    margin-top: 16px;
+  }
+  .airport-summary .panel {
+    columns: 3 230px;
+    column-gap: 32px;
+  }
+  .airport-summary .chart-head {
+    column-span: all;
+  }
+  .air-frequency {
+    break-inside: avoid;
+  }
+  .flight-map-filters a {
+    text-decoration: none;
+  }
+  @media (max-width: 1050px) {
+    .air-grid article {
+      grid-template-columns: 1fr 36px 1fr;
+    }
+    .air-grid .air-id,
+    .flight-actions {
+      grid-column: 1/-1;
+      display: flex;
+      border: none;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .flight-actions {
+      justify-content: flex-end;
+    }
+  }
+}
+.flight-actions .flight-danger,
+.flight-form .flight-danger {
+  background: #311e30;
+  color: #ff91a6;
+  border: 1px solid #793c55;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 9px 16px;
+  &:hover {
+    background: #52233a;
+  }
+}
+@media (max-width: 1020px) {
+  .rail-header .rail-id {
+    display: none;
+  }
+  .rail-header nav {
+    gap: 14px;
+    margin-left: auto;
+  }
+}
+@media (max-width: 680px) {
+  .rail-header .rail-inner {
+    flex-wrap: wrap;
+    padding-top: 10px;
+  }
+  .rail-header nav {
+    width: 100%;
+    justify-content: space-between;
+    gap: 2px;
+  }
+  .rail-header nav a {
+    height: 42px;
+    font-size: 13px;
+  }
+}
+
+.flight-log {
+  .air-fare {
+    display: grid;
+    gap: 6px;
+    font-size: 13px;
+    b {
+      color: #45dfd4;
+      font-size: 16px;
+    }
+  }
+  .boarding-passes .ticket-meta {
+    strong {
+      font-size: 16px;
+    }
+    &:nth-child(-n + 2) strong {
+      font-size: 21px;
+    }
+    &.pass-fare {
+      grid-column: 1/-1;
+      text-align: left;
+    }
+  }
+  .fare-metrics .rail-metric {
+    cursor: pointer;
+    &:disabled {
+      cursor: default;
+    }
+    strong {
+      font-size: clamp(16px, 1.6vw, 26px);
+      overflow-wrap: anywhere;
+    }
+  }
+  @media (max-width: 1050px) {
+    .air-fare {
+      grid-column: 1/-1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
     }
   }
 }

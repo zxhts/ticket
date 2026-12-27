@@ -1,7 +1,7 @@
-import { flights } from "@/src/app/flights/flights";
-import { saveFlight } from "@/src/backend/lib/flightStore";
+import { cabins, type Flight } from "@/src/app/flights/flights";
+import { changeFlight } from "@/src/backend/lib/flightStore";
 
-export async function POST(request: Request) {
+async function handle(request: Request) {
   const body = await request.json().catch(() => null);
   const text = (key: string) => (typeof body?.[key] === "string" ? body[key].trim() : "");
   const date = text("date"),
@@ -15,6 +15,9 @@ export async function POST(request: Request) {
   const km = body?.km;
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
   const error = (message: string, status = 400) => Response.json({ message }, { status });
+  const id = request.method === "POST" ? null : text("id");
+  if (id === "") return error("缺少航班标识");
+  if (request.method === "DELETE") return persist(null);
   if (
     !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
     !Number.isFinite(Date.parse(date)) ||
@@ -27,13 +30,24 @@ export async function POST(request: Request) {
   if (!time.test(departure) || !time.test(arrival) || departure === arrival) return error("请检查起降时间");
   if (km !== undefined && (!Number.isSafeInteger(km) || km <= 0 || km > 50000))
     return error("里程应为 1 到 50000 之间的整数");
-  const duplicate = () => error("当天该航班已存在，请勿重复添加", 409);
-  if (flights.some((f) => f.date === date && f.number === number)) return duplicate();
-  try {
-    const saved = await saveFlight({ date, airline, number, from, to, departure, arrival, km });
-    return Response.json(saved, { status: 201 });
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "EEXIST") return duplicate();
-    return error("航班保存失败，请稍后重试", 500);
+  const fare = body?.fare;
+  const cabin = text("cabin") || undefined;
+  const seat = text("seat").toUpperCase() || undefined;
+  if (fare !== undefined && (typeof fare !== "number" || !/^\d{1,8}(\.\d{1,2})?$/.test(String(fare))))
+    return error("票价须为非负金额，最多 8 位整数、2 位小数");
+  if (cabin && !cabins.some((name) => name === cabin)) return error("请选择有效舱位");
+  if (seat && !/^[A-Z0-9]{1,8}$/.test(seat)) return error("座位号请填写字母和数字，例如 12A");
+  return persist({ date, airline, number, from, to, departure, arrival, km, fare, cabin, seat });
+
+  async function persist(flight: Flight | null) {
+    try {
+      const result = await changeFlight(id, flight);
+      if (result === "missing") return error("该航班已不存在，请刷新页面", 404);
+      if (result === "duplicate") return error("当天该航班已存在", 409);
+      return Response.json(result, { status: id ? 200 : 201 });
+    } catch {
+      return error("航班变更失败，请稍后重试", 500);
+    }
   }
 }
+export { handle as POST, handle as PUT, handle as DELETE };

@@ -2,6 +2,9 @@
 export const totals = { minutes: 23 * 60 + 49, km: 16704 };
 
 export type Flight = {
+  fare?: number;
+  cabin?: string;
+  seat?: string;
   km?: number;
   fromPoint?: [number, number];
   toPoint?: [number, number];
@@ -117,4 +120,37 @@ export function elapsedMinutes(f: Flight) {
 }
 export function airportName(name: string) {
   return name.replace(/ T\d+$/, "");
+}
+
+export type FlightRecord = Flight & { id: string };
+export const imported = flights.map((f) => ({ ...f, id: "import-" + f.date + "-" + f.number }));
+
+// The imported totals are only valid for the complete set of original legs.
+export function flightTotals(rows: FlightRecord[]) {
+  const byId = new Map(rows.map((f) => [f.id, f]));
+  const intact = imported.every((f) => {
+    const row = byId.get(f.id);
+    return row && airportName(row.from) === airportName(f.from) && airportName(row.to) === airportName(f.to);
+  });
+  const useDuration = intact && imported.every((f) => elapsedMinutes(byId.get(f.id)!) === elapsedMinutes(f));
+  const useDistance = intact && imported.every((f) => !byId.get(f.id)?.km);
+  let minutes = useDuration ? totals.minutes : 0;
+  let km = useDistance ? totals.km : 0;
+  let missingKm = 0;
+  for (const row of rows) {
+    const historical = row.id.startsWith("import-");
+    if (!historical || !useDuration) minutes += elapsedMinutes(row);
+    if (!historical || !useDistance) {
+      if (row.km) km += row.km;
+      else missingKm++;
+    }
+  }
+  return { minutes, km, missingKm, useDuration };
+}
+
+export const cabins = ["经济舱", "超级经济舱", "公务舱", "头等舱", "其他"] as const;
+
+const currency = new Intl.NumberFormat("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export function flightFare(value?: number) {
+  return value === undefined ? "未填写" : "¥" + currency.format(value);
 }

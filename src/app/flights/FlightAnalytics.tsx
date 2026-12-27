@@ -10,10 +10,11 @@ import {
   distribution,
   getCountSeries,
   getRankOption,
+  getTopFareOption,
   trend,
 } from "@/src/frontend/components/DashboardCharts";
 import { palette } from "@/src/frontend/utils/chartTheme";
-import { elapsedMinutes, airportName, type Flight } from "./flights";
+import { flightFare, elapsedMinutes, airportName, type Flight } from "./flights";
 
 const hours = {
   labels: ["0–4时", "4–8时", "8–12时", "12–16时", "16–20时", "20–24时"],
@@ -44,6 +45,14 @@ const rankings = [
   },
 ];
 
+function hasFare(f: Flight): f is Flight & { fare: number } {
+  return f.fare !== undefined;
+}
+
+function sumFare(rows: (Flight & { fare: number })[]) {
+  return rows.reduce((sum, f) => sum + Math.round(f.fare * 100), 0) / 100;
+}
+
 export default function FlightAnalytics({
   rows,
   year,
@@ -65,11 +74,42 @@ export default function FlightAnalytics({
     rows.filter((f) => (byMonth ? Number(f.date.slice(5, 7)) === parseInt(p) : f.date.startsWith(p))),
   );
   const airlines = getCountSeries(rows, (f) => f.airline);
+  const priced = rows.filter(hasFare).sort((a, b) => a.fare - b.fare);
+  const total = sumFare(priced);
+  const cabinRows = rows.filter((f) => f.cabin);
+  const cabinPoints = getCountSeries(cabinRows, (f) => f.cabin!);
+  const costs = groups.map((g) => g.filter(hasFare));
+  const limits = [500, 1000, 1500, 2000, 3000];
+  const bins = [...limits, Infinity].map((upper, i) =>
+    priced.filter((f) => f.fare >= (limits[i - 1] ?? 0) && f.fare < upper),
+  );
+  const low = priced[0]?.fare,
+    high = priced.at(-1)?.fare;
   function open(title: string, flights: Flight[]) {
     if (flights?.length) setDetail({ title, flights });
   }
   return (
     <div className="dashboard-grid flight-analytics">
+      <div className="dashboard-wide rail-metrics fare-metrics">
+        {[
+          { title: "累计支出", value: total, note: priced.length + " / " + rows.length + " 趟已填票价", items: priced },
+          { title: "平均票价", value: total / (priced.length || 1), note: "仅统计已填票价", items: priced },
+          { title: "最高票价", value: high, note: priced.at(-1)?.number, items: priced.filter((f) => f.fare === high) },
+          { title: "最低票价", value: low, note: priced[0]?.number, items: priced.filter((f) => f.fare === low) },
+        ].map(({ title, value, note, items }) => (
+          <button
+            type="button"
+            key={title}
+            className="rail-metric"
+            disabled={!priced.length}
+            onClick={() => open(title, items)}
+          >
+            <span>{title}</span>
+            <strong>{priced.length ? flightFare(value) : "—"}</strong>
+            <small>{note || "待补充票价"}</small>
+          </button>
+        ))}
+      </div>
       <div className="dashboard-wide rail-feature">
         <section className="panel">
           <div className="chart-head">
@@ -113,6 +153,72 @@ export default function FlightAnalytics({
           />
         </section>
       </div>
+      <div className="dashboard-wide rail-feature">
+        <section className="panel">
+          <ChartHead title="机票支出趋势" desc={byMonth ? "按月 · 已填票价" : "按年 · 已填票价"} />
+          {priced.length ? (
+            <EChart
+              option={trend(
+                periods,
+                costs.map((g) => g.length),
+                costs.map((group) => (group.length ? sumFare(group) : null)),
+                "票价支出（元）",
+                "已填票价航班数",
+              )}
+              onChartClick={(p) => open(p.name + " · 机票支出", costs[Number(p.dataIndex)])}
+            />
+          ) : (
+            <p className="air-empty">在飞行行程中补充票价后，可查看支出趋势、票价分布和排名。</p>
+          )}
+        </section>
+        <section className="panel">
+          <ChartHead title="舱位分布" desc={cabinRows.length + " / " + rows.length + " 趟已填舱位"} />
+          {cabinRows.length ? (
+            <DistributionRing
+              points={cabinPoints}
+              onSelect={(name) =>
+                open(
+                  name,
+                  cabinRows.filter((f) => f.cabin === name),
+                )
+              }
+            />
+          ) : (
+            <p className="air-empty">在飞行行程中补充舱位后，可查看各舱位占比。</p>
+          )}
+        </section>
+      </div>
+      {!!priced.length && (
+        <div className="dashboard-wide rail-patterns flight-ranks">
+          <section className="panel">
+            <ChartHead title="票价分布（整元）" desc="已填票价 · 次" />
+            <EChart
+              option={distribution(
+                ["<500", "500–999", "1000–1499", "1500–1999", "2000–2999", "≥3000"],
+                bins.map((g) => g.length),
+                palette.violet,
+              )}
+              onChartClick={(p) => open("票价分布 · " + p.name, bins[Number(p.dataIndex)])}
+            />
+          </section>
+          {[
+            { title: "单次最贵票价", list: priced.slice(-10) },
+            { title: "单次最低票价", list: priced.slice(0, 10).reverse() },
+          ].map(({ title, list }) => (
+            <section className="panel" key={title}>
+              <ChartHead title={title} desc="Top 10" />
+              <EChart
+                compact
+                option={getTopFareOption(
+                  list.map((f) => ({ ...f, train: f.number })),
+                  flightFare,
+                )}
+                onChartClick={(p) => open(title, [list[Number(p.dataIndex)]])}
+              />
+            </section>
+          ))}
+        </div>
+      )}
       {children}
       <div className="dashboard-wide rail-patterns">
         {buckets.map(({ title, labels, index, color }) => {
@@ -175,7 +281,13 @@ export default function FlightAnalytics({
                   {f.arrival < f.departure ? " 次日" : ""}
                 </div>
               </div>
-              <div className="price">{elapsedMinutes(f)} 分钟</div>
+              <div className="price">
+                {flightFare(f.fare)}
+                <div className="meta">
+                  {f.cabin || "舱位未填"} · {f.seat || "座位未填"}
+                </div>
+                <div className="meta">{elapsedMinutes(f)} 分钟</div>
+              </div>
             </article>
           ))}
         </div>

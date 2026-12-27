@@ -3,16 +3,17 @@ import { AppstoreOutlined, SendOutlined, ProfileOutlined, PrinterOutlined } from
 import Link from "next/link";
 
 type Props = {
-  active: "statistics" | "records" | "flights";
+  active: "statistics" | "records" | "flights" | "flight-records";
   title: string;
   description: string;
   children: React.ReactNode;
 };
 
 const navItems = [
-  { key: "statistics", href: "/statistics", label: "统计看板", icon: <AppstoreOutlined /> },
-  { key: "records", href: "/records", label: "行程管理", icon: <ProfileOutlined /> },
-  { key: "flights", href: "/flights", label: "飞行行程", icon: <SendOutlined /> },
+  { key: "statistics", href: "/statistics", label: "火车看板", icon: <AppstoreOutlined /> },
+  { key: "records", href: "/records", label: "火车行程", icon: <ProfileOutlined /> },
+  { key: "flights", href: "/flights", label: "飞行看板", icon: <SendOutlined /> },
+  { key: "flight-records", href: "/flights/records", label: "飞行行程", icon: <ProfileOutlined /> },
 ] as const;
 
 export default function AdminShell({ active, title, description, children }: Props) {
@@ -32,7 +33,7 @@ export default function AdminShell({ active, title, description, children }: Pro
               </Link>
             ))}
           </nav>
-          <span className="rail-id">{active === "flights" ? "AIR" : "RAIL"} / PERSONAL</span>
+          <span className="rail-id">{active.startsWith("flight") ? "AIR" : "RAIL"} / PERSONAL</span>
         </div>
       </header>
       <main className="rail-inner">

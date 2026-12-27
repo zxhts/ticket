@@ -145,11 +145,12 @@ function ranking(
   color: string,
   labelWidth: number,
   fare = false,
+  formatFare = fmtMoney,
 ): EChartsCoreOption {
-  const format = (value: number) => (fare ? fmtMoney(value) : value + " 次");
+  const format = (value: number) => (fare ? formatFare(value) : value + " 次");
   return {
     tooltip: { ...getBaseTooltip(), valueFormatter: format },
-    grid: { top: 4, right: fare ? 66 : 49, bottom: 4, left: labelWidth },
+    grid: { top: 4, right: fare ? (formatFare === fmtMoney ? 66 : 92) : 49, bottom: 4, left: labelWidth },
     xAxis: { type: "value", show: false },
     yAxis: {
       type: "category",
@@ -196,13 +197,17 @@ export function getRankOption(points: ChartPoint[], color: string, labelWidth = 
   );
 }
 
-export function getTopFareOption(records: TravelRecord[]) {
+export function getTopFareOption(
+  records: Pick<TravelRecord, "train" | "from" | "to" | "fare">[],
+  formatFare = fmtMoney,
+) {
   return ranking(
     records.map((r) => r.train + " " + r.from + "→" + r.to),
     records.map((r) => r.fare),
     palette.teal,
     138,
     true,
+    formatFare,
   );
 }
 
@@ -267,7 +272,7 @@ export function distribution(labels: string[], values: number[], color: string):
 export function trend(
   labels: string[],
   counts: number[],
-  values: number[],
+  values: (number | null)[],
   measure = "票价支出（元）",
   countName = "出行次数",
 ): EChartsCoreOption {
