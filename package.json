@@ -9,6 +9,7 @@
     "start": "next start -H 127.0.0.1"
   },
   "dependencies": {
+    "@ant-design/icons": "^6.2.3",
     "antd": "^6.4.3",
     "dayjs": "^1.11.20",
     "echarts": "^6.1.0",

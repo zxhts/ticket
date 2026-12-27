@@ -1,0 +1,420 @@
+// Shared screen palette, including dialogs rendered outside the page root.
+@rail-line: #2a405f;
+@rail-blue: #79baff;
+@rail-muted: #9db2d1;
+@rail-input: #0b162a;
+
+@media screen {
+  .rail-records,
+  .rail-dashboard,
+  .ant-modal-root,
+  .travel-date-popup {
+    color-scheme: dark;
+    scrollbar-color: #395575 transparent;
+    scrollbar-width: thin;
+    .chip {
+      background: #1a3357;
+      color: #94c7ff;
+      padding: 6px 12px;
+    }
+    .record,
+    .summary-row {
+      background: #13223a;
+      border-color: #253957;
+      color: #edf5ff;
+      transition:
+        background 0.18s,
+        border-color 0.18s;
+      &:hover {
+        background: #172b48;
+        border-color: #345985;
+      }
+      strong {
+        color: #e6efff;
+      }
+      .meta {
+        color: @rail-muted;
+        line-height: 1.6;
+        overflow-wrap: anywhere;
+      }
+      .price {
+        color: #38dfce;
+        font-variant-numeric: tabular-nums;
+      }
+    }
+    .summary-count,
+    .edit-btn,
+    .ghost-btn,
+    .modal-back {
+      border: 1px solid #315583;
+      color: @rail-blue;
+      background: #162e50;
+      &:enabled:hover,
+      &:focus-visible {
+        background: #20416b;
+        border-color: #4c91e8;
+      }
+    }
+    .delete-btn {
+      background: #301e30;
+      border-color: #553044;
+      color: #ff8597;
+      font-size: 15px;
+      &:hover {
+        background: #53243c;
+        border-color: #c44c6a;
+      }
+    }
+    .primary-btn,
+    .ghost-btn,
+    .edit-btn,
+    .delete-btn {
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      transition:
+        background 0.18s,
+        border-color 0.18s;
+    }
+    .primary-btn {
+      background: linear-gradient(115deg, #2564e4, #2384ea);
+      color: white;
+      box-shadow:
+        0 4px 16px #1766eb28,
+        inset 0 1px #ffffff26;
+      &:hover {
+        filter: brightness(1.12);
+      }
+    }
+    .detail-list .record,
+    .record-list.compact .record {
+      grid-template-columns: minmax(0, 1fr) auto;
+      .price {
+        grid-column: 2;
+        grid-row: 1;
+      }
+    }
+  }
+  .rail-records {
+    .rail-hero {
+      margin-bottom: 16px;
+      p {
+        font-family: inherit;
+        font-size: 14px;
+        line-height: 1.6;
+      }
+    }
+    .panel-head {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      h2 {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        font-size: 18px;
+      }
+      h2:before {
+        content: "";
+        width: 4px;
+        height: 17px;
+        background: #509bff;
+        border-radius: 3px;
+        box-shadow: 0 0 10px #388bff88;
+      }
+    }
+    .entry-form,
+    .import-box {
+      border-color: @rail-line;
+      gap: 14px;
+    }
+    .import-box {
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    .import-head {
+      align-items: center;
+      p {
+        color: @rail-muted;
+        line-height: 1.6;
+      }
+    }
+    .import-result {
+      color: #40dfce;
+    }
+    .year-summary {
+      background: linear-gradient(100deg, #193961, #142844);
+      border-color: #2b4e79;
+      box-shadow: 0 4px 10px #0b162a55;
+      h3 {
+        color: #96cdff;
+      }
+      p {
+        color: @rail-muted;
+      }
+      strong {
+        color: #49e6d2;
+        font-size: 18px;
+      }
+    }
+    .ticket-grid {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 365px), 1fr));
+    }
+    .ticket {
+      background: linear-gradient(125deg, #183358, #0c192e 76%);
+      border-color: #304d73;
+      &::before,
+      &::after {
+        background: #101c31;
+      }
+      .ticket-top {
+        flex-direction: row;
+      }
+      .ticket-route:before {
+        display: none;
+      }
+      .ticket-label,
+      .ticket-no,
+      .arrow {
+        color: @rail-blue;
+      }
+      .ticket-no {
+        font-family: monospace;
+        white-space: nowrap;
+      }
+      .ticket-body {
+        border-color: #3b5577;
+        grid-template-columns: 1.4fr 1fr;
+      }
+      .ticket-meta span,
+      .ticket-footer .label {
+        color: @rail-muted;
+      }
+      .ticket-footer {
+        grid-template-columns: 1fr auto 1fr;
+      }
+      .ticket-footer > :last-child {
+        text-align: right;
+      }
+      .ticket-meta:last-child strong {
+        color: #38dfce;
+      }
+    }
+  }
+  .rail-field {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+    > span {
+      color: #afc3df;
+      font-size: 13px;
+    }
+  }
+  .rail-field > input,
+  .rail-field > select,
+  .rail-field > textarea,
+  .import-box textarea,
+  .travel-date-picker.ant-picker {
+    background: @rail-input;
+    color: #ecf5ff;
+    border: 1px solid @rail-line;
+    font-size: 14px;
+    line-height: 22px;
+    border-radius: 8px;
+    min-height: 42px;
+    &:hover {
+      border-color: #4873a7;
+    }
+    &:focus,
+    &.ant-picker-focused {
+      outline: none;
+      border-color: #579cfa;
+      box-shadow: 0 0 0 3px #488fff20;
+    }
+    &::placeholder {
+      color: #849bbd;
+    }
+  }
+  .rail-field .travel-date-picker .ant-picker-input > input {
+    color: #ecf5ff;
+    min-width: 0;
+  }
+  .import-box textarea {
+    min-height: 92px;
+  }
+  .ant-modal-root .ant-modal-mask {
+    backdrop-filter: blur(5px);
+  }
+  .ant-modal-root .ant-modal-container,
+  .travel-date-popup .ant-picker-panel-container {
+    border: 1px solid #34537a;
+    box-shadow:
+      0 24px 84px #020815aa,
+      inset 0 1px 0 #599cff26;
+    background: linear-gradient(145deg, #142844, #101c31 45%);
+  }
+  .ant-modal-root {
+    .ant-modal-header {
+      margin-bottom: 20px;
+      padding: 0 32px 15px 0;
+      border-bottom: 1px solid @rail-line;
+    }
+    .ant-modal-title {
+      border-left: 3px solid #509bff;
+      padding-left: 11px;
+      line-height: 24px;
+    }
+    .modal-actions button {
+      width: auto;
+    }
+    .ant-modal-confirm-content {
+      color: #b6c9e5;
+      line-height: 1.8;
+    }
+    .ant-modal-confirm-btns {
+      padding-top: 16px;
+      border-top: 1px solid @rail-line;
+    }
+    .summary-count {
+      text-align: center;
+    }
+  }
+  @media (min-width: 1101px) {
+    .rail-records .list-panel {
+      contain: size;
+      align-self: stretch;
+      max-height: none;
+      min-height: 0;
+    }
+    .rail-records .yearly-record-list {
+      height: 0;
+      flex: 1;
+    }
+  }
+  @media (max-width: 760px) {
+    .rail-records .rail-hero {
+      background-position: 120% 10%;
+      p {
+        font-size: 12px;
+        margin: 12px 0;
+      }
+      button {
+        width: 100%;
+      }
+    }
+    .rail-records .record {
+      grid-template-columns: 1fr auto auto;
+      > div:first-child {
+        grid-column: 1 / -1;
+      }
+      .edit-btn,
+      .delete-btn {
+        grid-column: auto;
+        grid-row: auto;
+      }
+    }
+    .rail-records .entry-form,
+    .ant-modal-root .edit-form {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      > button,
+      .modal-actions {
+        grid-column: 1/-1;
+      }
+      .rail-field:nth-child(-n + 2) {
+        grid-column: 1/-1;
+      }
+    }
+    .ant-modal-root .modal-actions {
+      flex-direction: row;
+      button {
+        min-width: 0;
+        flex: 1;
+      }
+    }
+    .ant-modal-root .ant-modal {
+      top: 16px;
+    }
+    .ant-modal-root .ant-modal-title {
+      font-size: 16px;
+    }
+  }
+  .travel-date-picker.ant-picker .ant-picker-input > input {
+    background: transparent;
+    box-shadow: none;
+  }
+  .ant-modal-root .modal-head span {
+    white-space: normal;
+    line-height: 1.45;
+  }
+  .confirm-route {
+    display: block;
+    font-weight: 600;
+    color: #e1eeff;
+  }
+  @media (max-width: 550px) {
+    .travel-date-popup.ant-picker-dropdown {
+      left: 50% !important;
+      right: auto !important;
+      translate: -50% 0;
+    }
+  }
+  @media (max-width: 490px) {
+    .travel-date-popup .ant-picker-panel-container {
+      zoom: 0.88;
+    }
+  }
+  @media (max-width: 430px) {
+    .travel-date-popup .ant-picker-panel-container {
+      zoom: 0.8;
+    }
+  }
+  @media (max-width: 386px) {
+    .travel-date-popup .ant-picker-panel-container {
+      zoom: 0.7;
+    }
+  }
+  @media (max-width: 340px) {
+    .travel-date-popup .ant-picker-panel-container {
+      zoom: 0.64;
+    }
+  }
+}
+@media print {
+  .rail-records {
+    background: white;
+    color: #182033;
+    color-scheme: light;
+    main.rail-inner {
+      width: 100%;
+      padding: 0;
+    }
+    .records-grid {
+      display: block;
+    }
+    .ticket-panel {
+      background: white;
+      box-shadow: none;
+      border: none;
+      padding: 0;
+    }
+    .ticket-route {
+      color: #182033;
+      &:before {
+        display: none;
+      }
+    }
+  }
+}
+@media screen {
+  .ticket-grid .ticket, .yearly-record-list .record {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 52px;
+  }
+  .ticket-grid .ticket {contain-intrinsic-block-size: auto 270px}
+}

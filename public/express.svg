@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 160">
+<defs>
+ <linearGradient id="body" x2="0" y2="1"><stop stop-color="#88ceff"/><stop offset=".18" stop-color="#3b64af"/><stop offset=".49" stop-color="#142866"/><stop offset=".72" stop-color="#4988e8"/><stop offset="1" stop-color="#0b1a41"/></linearGradient>
+ <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".28" stop-color="white"/><stop offset=".65" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+ <mask id="m"><rect width="760" height="160" fill="url(#fade)"/></mask>
+ <pattern id="windows" width="25" height="17" patternUnits="userSpaceOnUse"><rect width="19" height="10" rx="3" fill="#76deff"/></pattern>
+ <filter id="glow" x="-50%" y="-100%" width="200%" height="300%"><feGaussianBlur stdDeviation="4"/></filter>
+</defs>
+<g mask="url(#m)">
+<g stroke="#3575ed" fill="none" opacity=".5">
+<path d="M0 106L760 4M10 128L760 49M42 86L760 26M0 144L760 85M0 156L760 100M30 160L760 118M200 160L760 140M20 69L620 1"/>
+<path stroke-dasharray="2 12" stroke-width="3" d="M35 95L670 11M24 135L760 87"/>
+</g>
+<g transform="translate(155 46) skewY(-4)">
+<path d="M600 8H200Q153 8 120 29L69 58Q0 77 5 91Q7 105 66 105L600 95Z" fill="url(#body)" stroke="#76caff" stroke-width="1.6"/>
+<path d="M600 28H202Q176 28 155 48L136 62L600 55Z" fill="#091934"/>
+<path d="M600 33H213V49H600Z" fill="url(#windows)"/>
+<path d="M125 29Q164 17 180 27L134 58Q115 68 69 60Z" fill="#061538" stroke="#59aeff"/>
+<path d="M81 56L130 31L161 27Z" fill="#3671bc"/>
+<path d="M8 88Q96 106 199 69L600 62" fill="none" stroke="#53efff" stroke-width="3"/>
+<path d="M44 100L600 80M189 12L600 11M139 63L598 56" stroke="#accfff"/>
+<path d="M39 80Q80 70 107 74L73 85Z" fill="#5bfaff" filter="url(#glow)"/>
+<path d="M49 79L100 74L76 81Z" fill="white"/>
+<path d="M236 14V88M391 13V88M399 13V88" stroke="#163065" stroke-width="3"/>
+</g>
+<path d="M0 159L760 104M0 131L409 104" stroke="#24cdff" stroke-width="6" filter="url(#glow)"/>
+<path d="M0 159L760 104M0 131L228 116" stroke="#78ecff" stroke-width="1.6"/>
+</g></svg>

@@ -1,0 +1,108 @@
+// 航旅纵横截图中的累计值，未提供每一程的实际飞行时长和里程。
+export const totals = { minutes: 23 * 60 + 49, km: 16704 };
+
+export type Flight = {
+  km?: number;
+  fromPoint?: [number, number];
+  toPoint?: [number, number];
+  date: string;
+  airline: string;
+  number: string;
+  departure: string;
+  from: string;
+  arrival: string;
+  to: string;
+};
+
+export const flights: Flight[] = [
+  {
+    date: "2026-09-15",
+    airline: "首都航空",
+    number: "JD5112",
+    departure: "11:30",
+    from: "西双版纳嘎洒 T1",
+    arrival: "15:05",
+    to: "北京大兴",
+  },
+  {
+    date: "2026-09-11",
+    airline: "东方航空",
+    number: "MU5714",
+    departure: "13:55",
+    from: "北京大兴",
+    arrival: "17:55",
+    to: "西双版纳嘎洒",
+  },
+  {
+    date: "2026-02-12",
+    airline: "首都航空",
+    number: "JD5756",
+    departure: "12:05",
+    from: "重庆江北 T3",
+    arrival: "14:25",
+    to: "北京大兴",
+  },
+  {
+    date: "2026-02-07",
+    airline: "春秋航空",
+    number: "9C8063",
+    departure: "08:15",
+    from: "石家庄正定",
+    arrival: "10:40",
+    to: "绵阳南郊",
+  },
+  {
+    date: "2025-01-31",
+    airline: "华夏航空",
+    number: "G52743",
+    departure: "17:40",
+    from: "石家庄正定 T2",
+    arrival: "18:45",
+    to: "承德普宁",
+  },
+  {
+    date: "2023-10-16",
+    airline: "天津航空",
+    number: "GS7856",
+    departure: "13:15",
+    from: "昆明长水",
+    arrival: "16:30",
+    to: "天津滨海 T2",
+  },
+  {
+    date: "2023-10-11",
+    airline: "西藏航空",
+    number: "TV9834",
+    departure: "09:55",
+    from: "长沙黄花 T1",
+    arrival: "12:15",
+    to: "丽江三义",
+  },
+  {
+    date: "2020-01-11",
+    airline: "中国联合航空",
+    number: "KN2215",
+    departure: "17:25",
+    from: "天津滨海 T2",
+    arrival: "19:50",
+    to: "上海浦东 T1",
+  },
+  {
+    date: "2018-11-27",
+    airline: "山东航空",
+    number: "SC4757",
+    departure: "17:15",
+    from: "福州长乐",
+    arrival: "20:20",
+    to: "北京首都 T3",
+  },
+  {
+    date: "2018-11-13",
+    airline: "厦门航空",
+    number: "MF8120",
+    departure: "19:55",
+    from: "北京首都 T2",
+    arrival: "22:45",
+    to: "福州长乐",
+  },
+];

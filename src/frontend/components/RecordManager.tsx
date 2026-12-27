@@ -1,5 +1,6 @@
 "use client";
 
+import { DeleteOutlined, EditOutlined, PlusOutlined, ImportOutlined, CalendarOutlined } from "@ant-design/icons";
 import { DatePicker, Modal } from "antd";
 import dayjs from "dayjs";
 import React from "react";
@@ -28,10 +29,7 @@ export default function RecordManager({ initialRecords }: Props) {
   const [importText, setImportText] = React.useState("");
   const [importResult, setImportResult] = React.useState<ImportResult | null>(null);
 
-  const sortedRecords = React.useMemo(
-    () => [...records].sort((a, b) => b.date.localeCompare(a.date)),
-    [records],
-  );
+  const sortedRecords = React.useMemo(() => [...records].sort((a, b) => b.date.localeCompare(a.date)), [records]);
   const yearlyGroups = React.useMemo(() => groupRecordsByYear(sortedRecords), [sortedRecords]);
 
   function updateDraft<K extends keyof DraftRecord>(key: K, value: DraftRecord[K]) {
@@ -52,7 +50,7 @@ export default function RecordManager({ initialRecords }: Props) {
     const nextRecord = getDraftPayload(draft);
     modal.confirm({
       title: "确认添加这条记录？",
-      content: `${nextRecord.date} · ${nextRecord.train} · ${nextRecord.from} → ${nextRecord.to}`,
+      content: <TripSummary record={nextRecord} />,
       okText: "确认添加",
       cancelText: "取消",
       async onOk() {
@@ -73,7 +71,7 @@ export default function RecordManager({ initialRecords }: Props) {
   function confirmDeleteRecord(record: TravelRecord) {
     modal.confirm({
       title: "确认删除这条记录？",
-      content: `${record.date} · ${record.train} · ${record.from} → ${record.to}`,
+      content: <TripSummary record={record} />,
       okText: "确认删除",
       okButtonProps: { danger: true },
       cancelText: "取消",
@@ -104,7 +102,7 @@ export default function RecordManager({ initialRecords }: Props) {
     const nextRecord = getDraftPayload(editDraft);
     modal.confirm({
       title: "确认保存这条记录？",
-      content: `${nextRecord.date} · ${nextRecord.train} · ${nextRecord.from} → ${nextRecord.to}`,
+      content: <TripSummary record={nextRecord} />,
       okText: "确认保存",
       cancelText: "取消",
       async onOk() {
@@ -153,88 +151,14 @@ export default function RecordManager({ initialRecords }: Props) {
       <section className="panel records-panel">
         <div className="panel-head">
           <div>
-            <p className="section-label">新增记录</p>
-            <h2>录入一次行程</h2>
+            <h2>新增行程</h2>
           </div>
-          <div className="chip">{sortedRecords.length} 条记录</div>
         </div>
 
         <form className="entry-form" onSubmit={addRecord}>
-          <DatePicker
-            className="travel-date-picker"
-            value={draft.date ? dayjs(draft.date) : null}
-            onChange={(_, dateString) => updateDraft("date", Array.isArray(dateString) ? dateString[0] : dateString)}
-            format="YYYY-MM-DD HH:mm"
-            showTime={{ format: "HH:mm" }}
-            placeholder="请选择出发时间"
-            required
-            allowClear
-            inputReadOnly
-            classNames={{ popup: { root: "travel-date-popup" } }}
-          />
-          <input
-            aria-label="车次"
-            type="text"
-            required
-            placeholder="车次"
-            value={draft.train}
-            onChange={(event) => updateDraft("train", event.target.value)}
-          />
-          <input
-            aria-label="出发站"
-            type="text"
-            required
-            placeholder="出发站"
-            value={draft.from}
-            onChange={(event) => updateDraft("from", event.target.value)}
-          />
-          <input
-            aria-label="到达站"
-            type="text"
-            required
-            placeholder="到达站"
-            value={draft.to}
-            onChange={(event) => updateDraft("to", event.target.value)}
-          />
-          <select
-            aria-label="席别"
-            value={draft.seat}
-            onChange={(event) => updateDraft("seat", event.target.value as SeatType)}
-          >
-            {seatOptions.map((seat) => (
-              <option key={seat}>{seat}</option>
-            ))}
-          </select>
-          <input
-            aria-label="座位号"
-            type="text"
-            placeholder="座位号"
-            value={draft.seatNo}
-            onChange={(event) => updateDraft("seatNo", event.target.value)}
-          />
-          <input
-            aria-label="票价"
-            type="number"
-            min="0"
-            step="0.5"
-            required
-            placeholder="票价"
-            value={draft.fare}
-            onChange={(event) => updateDraft("fare", event.target.value)}
-            onBlur={() => {
-              if (!draft.fare) return;
-              const fare = Number(draft.fare);
-              if (!Number.isNaN(fare)) updateDraft("fare", fare.toFixed(1));
-            }}
-          />
-          <textarea
-            className="remark-input"
-            aria-label="备注"
-            placeholder="备注"
-            value={draft.remark}
-            onChange={(event) => updateDraft("remark", event.target.value)}
-          />
+          <RecordFields draft={draft} onChange={updateDraft} />
           <button className="primary-btn" type="submit">
+            <PlusOutlined />
             添加记录
           </button>
         </form>
@@ -246,6 +170,7 @@ export default function RecordManager({ initialRecords }: Props) {
               <p>从语雀复制表格或多行文本粘贴到这里</p>
             </div>
             <button className="ghost-btn" type="button" onClick={importRecords} disabled={!importText.trim()}>
+              <ImportOutlined />
               导入
             </button>
           </div>
@@ -261,28 +186,23 @@ export default function RecordManager({ initialRecords }: Props) {
             </p>
           )}
         </section>
-
-        <div className="panel-actions">
-          <button className="primary-btn" type="button" onClick={() => window.print()}>
-            打印车票
-          </button>
-        </div>
       </section>
 
       <section className="panel list-panel">
         <div className="panel-head">
           <div>
-            <p className="section-label">行程列表</p>
-            <h2>每次出行记录</h2>
+            <h2>行程记录</h2>
           </div>
-          <div className="chip">{sortedRecords.length} 条可见</div>
+          <div className="chip">{sortedRecords.length} 条记录</div>
         </div>
         <div className="yearly-record-list">
           {yearlyGroups.map((group) => (
             <section className="year-group" key={group.year}>
               <div className="year-summary">
                 <div>
-                  <h3>{group.year} 年</h3>
+                  <h3>
+                    <CalendarOutlined /> {group.year} 年
+                  </h3>
                   <p>{group.records.length} 次出行</p>
                 </div>
                 <strong>{fmtMoney(group.totalFare)}</strong>
@@ -303,6 +223,7 @@ export default function RecordManager({ initialRecords }: Props) {
                       aria-label={`编辑 ${record.train}`}
                       onClick={() => openEditRecord(record)}
                     >
+                      <EditOutlined />
                       编辑
                     </button>
                     <button
@@ -311,7 +232,7 @@ export default function RecordManager({ initialRecords }: Props) {
                       aria-label={`删除 ${record.train}`}
                       onClick={() => confirmDeleteRecord(record)}
                     >
-                      ×
+                      <DeleteOutlined />
                     </button>
                   </article>
                 ))}
@@ -322,14 +243,15 @@ export default function RecordManager({ initialRecords }: Props) {
       </section>
 
       <Modal
-        title="编辑历史记录"
+        title="编辑行程"
+        width={580}
         open={Boolean(editingRecord)}
         onCancel={closeEditRecord}
         footer={null}
         destroyOnHidden
       >
         <form className="edit-form" onSubmit={confirmUpdateRecord}>
-          <RecordFields draft={editDraft} onChange={updateEditDraft} />
+          <RecordFields editing draft={editDraft} onChange={updateEditDraft} />
           <div className="modal-actions">
             <button className="ghost-btn" type="button" onClick={closeEditRecord}>
               取消
@@ -344,8 +266,7 @@ export default function RecordManager({ initialRecords }: Props) {
       <section className="panel ticket-panel tickets-wide">
         <div className="panel-head">
           <div>
-            <p className="section-label">车票预览</p>
-            <h2>逐条生成票面</h2>
+            <h2>车票预览</h2>
           </div>
           <div className="chip">自动编号</div>
         </div>
@@ -355,89 +276,126 @@ export default function RecordManager({ initialRecords }: Props) {
   );
 }
 
+function TripSummary({ record }: { record: Omit<TravelRecord, "id"> }) {
+  return (
+    <div>
+      <span className="confirm-route">
+        {record.from} → {record.to}
+      </span>
+      {record.date} · {record.train}
+    </div>
+  );
+}
+
 function RecordFields({
+  editing = false,
   draft,
   onChange,
 }: {
   draft: DraftRecord;
+  editing?: boolean;
   onChange: <K extends keyof DraftRecord>(key: K, value: DraftRecord[K]) => void;
 }) {
   return (
     <>
-      <DatePicker
-        className="travel-date-picker"
-        value={draft.date ? dayjs(draft.date) : null}
-        onChange={(_, dateString) => onChange("date", Array.isArray(dateString) ? dateString[0] : dateString)}
-        format="YYYY-MM-DD HH:mm"
-        showTime={{ format: "HH:mm" }}
-        placeholder="请选择出发时间"
-        required
-        allowClear
-        inputReadOnly
-        classNames={{ popup: { root: "travel-date-popup" } }}
-      />
-      <input
-        aria-label="编辑车次"
-        type="text"
-        required
-        placeholder="车次"
-        value={draft.train}
-        onChange={(event) => onChange("train", event.target.value)}
-      />
-      <input
-        aria-label="编辑出发站"
-        type="text"
-        required
-        placeholder="出发站"
-        value={draft.from}
-        onChange={(event) => onChange("from", event.target.value)}
-      />
-      <input
-        aria-label="编辑到达站"
-        type="text"
-        required
-        placeholder="到达站"
-        value={draft.to}
-        onChange={(event) => onChange("to", event.target.value)}
-      />
-      <select
-        aria-label="编辑席别"
-        value={draft.seat}
-        onChange={(event) => onChange("seat", event.target.value as SeatType)}
-      >
-        {seatOptions.map((seat) => (
-          <option key={seat}>{seat}</option>
-        ))}
-      </select>
-      <input
-        aria-label="编辑座位号"
-        type="text"
-        placeholder="座位号"
-        value={draft.seatNo}
-        onChange={(event) => onChange("seatNo", event.target.value)}
-      />
-      <input
-        aria-label="编辑票价"
-        type="number"
-        min="0"
-        step="0.5"
-        required
-        placeholder="票价"
-        value={draft.fare}
-        onChange={(event) => onChange("fare", event.target.value)}
-        onBlur={() => {
-          if (!draft.fare) return;
-          const fare = Number(draft.fare);
-          if (!Number.isNaN(fare)) onChange("fare", fare.toFixed(1));
-        }}
-      />
-      <textarea
-        className="remark-input"
-        aria-label="编辑备注"
-        placeholder="备注"
-        value={draft.remark}
-        onChange={(event) => onChange("remark", event.target.value)}
-      />
+      <label className="rail-field">
+        <span>出发时间</span>{" "}
+        <DatePicker
+          className="travel-date-picker"
+          value={draft.date ? dayjs(draft.date) : null}
+          onChange={(_, dateString) => onChange("date", Array.isArray(dateString) ? dateString[0] : dateString)}
+          format="YYYY-MM-DD HH:mm"
+          showTime={{ format: "HH:mm" }}
+          placeholder="请选择出发时间"
+          required
+          allowClear
+          inputReadOnly
+          classNames={{ popup: { root: "travel-date-popup" } }}
+        />
+      </label>
+      <label className="rail-field">
+        <span>车次</span>{" "}
+        <input
+          aria-label={(editing ? "编辑" : "") + "车次"}
+          type="text"
+          required
+          placeholder="车次"
+          value={draft.train}
+          onChange={(event) => onChange("train", event.target.value)}
+        />
+      </label>
+      <label className="rail-field">
+        <span>出发站</span>{" "}
+        <input
+          aria-label={(editing ? "编辑" : "") + "出发站"}
+          type="text"
+          required
+          placeholder="出发站"
+          value={draft.from}
+          onChange={(event) => onChange("from", event.target.value)}
+        />
+      </label>
+      <label className="rail-field">
+        <span>到达站</span>{" "}
+        <input
+          aria-label={(editing ? "编辑" : "") + "到达站"}
+          type="text"
+          required
+          placeholder="到达站"
+          value={draft.to}
+          onChange={(event) => onChange("to", event.target.value)}
+        />
+      </label>
+      <label className="rail-field">
+        <span>席别</span>{" "}
+        <select
+          aria-label={(editing ? "编辑" : "") + "席别"}
+          value={draft.seat}
+          onChange={(event) => onChange("seat", event.target.value as SeatType)}
+        >
+          {seatOptions.map((seat) => (
+            <option key={seat}>{seat}</option>
+          ))}
+        </select>
+      </label>
+      <label className="rail-field">
+        <span>座位号</span>{" "}
+        <input
+          aria-label={(editing ? "编辑" : "") + "座位号"}
+          type="text"
+          placeholder="座位号"
+          value={draft.seatNo}
+          onChange={(event) => onChange("seatNo", event.target.value)}
+        />
+      </label>
+      <label className="rail-field">
+        <span>票价（元）</span>{" "}
+        <input
+          aria-label={(editing ? "编辑" : "") + "票价"}
+          type="number"
+          min="0"
+          step="0.5"
+          required
+          placeholder="票价"
+          value={draft.fare}
+          onChange={(event) => onChange("fare", event.target.value)}
+          onBlur={() => {
+            if (!draft.fare) return;
+            const fare = Number(draft.fare);
+            if (!Number.isNaN(fare)) onChange("fare", fare.toFixed(1));
+          }}
+        />
+      </label>
+      <label className="rail-field">
+        <span>备注</span>{" "}
+        <textarea
+          rows={1}
+          aria-label={(editing ? "编辑" : "") + "备注"}
+          placeholder="备注"
+          value={draft.remark}
+          onChange={(event) => onChange("remark", event.target.value)}
+        />
+      </label>
     </>
   );
 }
