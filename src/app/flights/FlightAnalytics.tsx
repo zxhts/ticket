@@ -386,20 +386,22 @@ export default function FlightAnalytics({
       <ChartGroup title="飞行档案">
         <div className="dashboard-grid rail-extras">
           <Calendar rows={rows} open={open} title="年度飞行日历" />
-          <Clock rows={rows} open={open} title="起飞时钟" departure={(f) => f.departure} />
-          <section className="panel rail-board">
-            <ChartHead title="单程用时排行" desc="起降时间差 · Top 10" />
-            {longest.slice(0, 10).map((f, i) => (
-              <button key={f.date + f.number} onClick={() => open(f.number + " · 用时明细", [f])}>
-                <i>{String(i + 1).padStart(2, "0")}</i>
-                <b>{f.number}</b>
-                <span>
-                  {airportName(f.from)} → {airportName(f.to)}
-                </span>
-                <strong>{elapsedMinutes(f)} 分钟</strong>
-              </button>
-            ))}
-          </section>
+          <div className="dashboard-wide dashboard-grid rail-preferences">
+            <Clock rows={rows} open={open} title="起飞时钟" departure={(f) => f.departure} />
+            <section className="panel rail-board">
+              <ChartHead title="单程用时排行" desc="起降时间差 · Top 10" />
+              {longest.slice(0, 10).map((f, i) => (
+                <button key={f.date + f.number} onClick={() => open(f.number + " · 用时明细", [f])}>
+                  <i>{String(i + 1).padStart(2, "0")}</i>
+                  <b>{f.number}</b>
+                  <span>
+                    {airportName(f.from)} → {airportName(f.to)}
+                  </span>
+                  <strong>{elapsedMinutes(f)} 分钟</strong>
+                </button>
+              ))}
+            </section>
+          </div>
         </div>
       </ChartGroup>
     </div>

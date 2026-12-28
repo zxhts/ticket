@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import AnnualReport from "./AnnualReport";
 import { Modal } from "antd";
 import { DistributionRing } from "@/src/frontend/components/DashboardCharts";
 import { flightFare, flightTotals, type FlightRecord } from "./flights/flights";
@@ -15,7 +16,7 @@ import {
   StarOutlined,
 } from "@ant-design/icons";
 
-type Trip = {
+export type Trip = {
   id: string;
   date: string;
   code: string;
@@ -30,6 +31,7 @@ type Detail = { title: string; rows: Trip[]; cities?: boolean };
 
 export default function Overview({ records }: { records: Trip[] }) {
   const [year, setYear] = useState("");
+  const [report, setReport] = useState("");
   const [detail, setDetail] = useState<Detail | null>(null);
   const options = Array.from(new Set(records.map((t) => t.date.slice(0, 4))));
   const trips = records.filter((t) => t.date.startsWith(year));
@@ -74,6 +76,9 @@ export default function Overview({ records }: { records: Trip[] }) {
       </header>
       <div className="rail-filters">
         <strong>出行总览</strong>
+        <button className="report-launch" disabled={!options.length} onClick={() => setReport(year || options[0])}>
+          年度报告
+        </button>
         <label>
           <CalendarOutlined />
           <select aria-label="年份" value={year} onChange={(e) => setYear(e.target.value)}>
@@ -245,24 +250,15 @@ export default function Overview({ records }: { records: Trip[] }) {
           {!peak && "添加行程后点亮成就"}
         </div>
       </section>
-      <section className="panel">
-        <div className="chart-head">
-          <h3>最近行程</h3>
-          <span>按出发时间倒序</span>
-        </div>
-        {trips.slice(0, 5).map((t) => (
-          <button className="latest" key={String(t.air) + t.id} onClick={() => open(t.code, [t])}>
-            <time>{t.date}</time>
-            <b>{t.code}</b>
-            <strong>
-              {t.from} → {t.to}
-            </strong>
-            <span>{flightFare(t.fare)}</span>
-            <ArrowRightOutlined />
-          </button>
-        ))}
-        {!trips.length && "暂无行程"}
-      </section>
+      <Timeline key={year} trips={trips} onSelect={(t) => open(t.code, [t])} />
+      {report && (
+        <AnnualReport
+          rows={records.filter((r) => r.date.startsWith(report))}
+          year={report}
+          years={options}
+          change={setReport}
+        />
+      )}
       {detail && <TripDetails detail={detail} year={year} onClose={() => setDetail(null)} />}
     </div>
   );
@@ -329,5 +325,58 @@ function TripDetails({ detail, year, onClose }: { detail: Detail; year: string; 
         </div>
       </div>
     </Modal>
+  );
+}
+
+function Timeline({ trips, onSelect }: { trips: Trip[]; onSelect: (t: Trip) => void }) {
+  const [mode, setMode] = useState("全部");
+  const [count, setCount] = useState(12);
+  const rows = trips.filter((t) => mode === "全部" || t.air === (mode === "飞行"));
+  return (
+    <section className="panel trip-timeline">
+      <div className="chart-head">
+        <h3>出行时间轴</h3>
+        <div className="rail-switch">
+          {["全部", "铁路", "飞行"].map((name) => (
+            <button
+              key={name}
+              aria-pressed={mode === name}
+              onClick={() => {
+                setMode(name);
+                setCount(12);
+              }}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      </div>
+      {rows.slice(0, count).map((t, i) => (
+        <div key={String(t.air) + t.id}>
+          {rows[i - 1]?.date.slice(0, 7) !== t.date.slice(0, 7) && (
+            <h4>
+              {t.date.slice(0, 4)} 年 {Number(t.date.slice(5, 7))} 月
+            </h4>
+          )}
+          <button className="latest" data-air={t.air} onClick={() => onSelect(t)}>
+            <time>{t.date.slice(5)}</time>
+            <b>
+              {t.air ? "飞行" : "铁路"} · {t.code}
+            </b>
+            <strong>
+              {t.from} → {t.to}
+            </strong>
+            <span>{flightFare(t.fare)}</span>
+            <ArrowRightOutlined />
+          </button>
+        </div>
+      ))}
+      {!rows.length && <p>暂无匹配行程</p>}
+      {count < rows.length && (
+        <button className="ghost-btn" onClick={() => setCount(count + 24)}>
+          加载更多 · 已显示 {count} / {rows.length} 趟
+        </button>
+      )}
+    </section>
   );
 }

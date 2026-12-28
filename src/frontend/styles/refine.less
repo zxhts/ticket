@@ -1,0 +1,298 @@
+@media screen {
+  [data-page] {
+    --rule: #2b4362;
+    .panel {
+      align-self: stretch;
+    }
+    .rail-metric strong,
+    .price,
+    .ticket-no,
+    .year-summary strong {
+      font-variant-numeric: tabular-nums lining-nums;
+      letter-spacing: -0.02em;
+    }
+    .rail-header a[aria-current] .anticon {
+      color: var(--tone);
+    }
+    .rail-header a {
+      position: relative;
+    }
+    .rail-header a[aria-current]:after {
+      position: absolute;
+      content: "";
+      height: 3px;
+      background: var(--tone);
+      bottom: -3px;
+      left: 0;
+      right: 0;
+      box-shadow: 0 -2px 13px #4cc6ff70;
+    }
+    .chart-head h3 {
+      line-height: 1.5;
+    }
+    .rail-metric:hover {
+      border-color: var(--tone);
+    }
+    .rail-metrics,
+    .rail-feature,
+    .rail-patterns {
+      align-items: stretch;
+    }
+    .rail-feature > .panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+    }
+    .rail-donut {
+      width: 100%;
+      margin-block: auto;
+    }
+    .air-empty,
+    .empty-search {
+      padding: 32px 10px;
+      text-align: center;
+      color: #aac0df;
+    }
+    .rail-filters .report-launch {
+      background: #163762;
+      color: #a6daff;
+      border: 1px solid #376498;
+      display: flex;
+      align-items: center;
+      padding: 9px 14px;
+      white-space: nowrap;
+      font-size: 14px;
+    }
+    .trip-timeline h4 {
+      font-size: 14px;
+      margin: 18px 0 6px;
+      color: #8daed3;
+    }
+    .trip-timeline .latest {
+      position: relative;
+      padding-left: 22px;
+      border: 0;
+      border-radius: 0;
+      grid-template-columns: 1fr 1fr 2fr 0.8fr auto;
+      &:before,
+      &:after {
+        content: "";
+        position: absolute;
+        left: 4px;
+        top: 0;
+        height: 100%;
+        width: 1px;
+        background: #2a496d;
+      }
+      &:after {
+        left: 0;
+        top: calc(50% - 4px);
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #589fff;
+        box-shadow: 0 0 0 4px #193456;
+      }
+      &[data-air="true"] {
+        b {
+          color: #52ddcd;
+        }
+        &:after {
+          background: #42dfce;
+        }
+      }
+    }
+    .trip-timeline .ghost-btn {
+      margin-top: 16px;
+    }
+    .trip-filters,
+    .replay-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: #a9bfdf;
+      grid-column: 1/-1;
+      select,
+      input:not([type="range"]) {
+        padding: 9px 11px;
+        color: #dceeff;
+        background: #102440;
+        border: 1px solid #305073;
+        border-radius: 8px;
+        min-width: 0;
+        font-size: 14px;
+        height: 39px;
+      }
+      input::placeholder {
+        color: #91aaca;
+      }
+      input[type="search"] {
+        flex: 1 1 230px;
+      }
+      > div {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      input[type="number"] {
+        width: 116px;
+      }
+      select {
+        cursor: pointer;
+      }
+      button {
+        font-size: 13px;
+        padding: 9px 13px;
+      }
+      small {
+        color: #ff98a8;
+      }
+    }
+    .trip-filters {
+      background: #101c30;
+      padding: 12px;
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+    }
+    .replay-controls {
+      margin: 0 0 15px;
+      padding: 10px;
+      background: #0c192c;
+      border-radius: 10px;
+      button {
+        color: var(--tone);
+        background: #1a3658;
+        white-space: nowrap;
+      }
+      input[type="range"] {
+        accent-color: var(--tone);
+        flex: 1;
+        min-width: 100px;
+        cursor: pointer;
+      }
+      select {
+        padding: 4px 8px;
+        height: 34px;
+      }
+      span {
+        font-variant-numeric: tabular-nums;
+        line-height: 1.6;
+      }
+    }
+    @media (max-width: 850px) {
+      .trip-timeline .latest {
+        grid-template-columns: 1fr auto;
+      }
+      .rail-filters .report-launch {
+        font-size: 13px;
+        padding: 8px;
+      }
+      .replay-controls span {
+        width: 100%;
+      }
+      .replay-controls input[type="range"] {
+        order: 4;
+        flex-basis: 100%;
+      }
+      .replay-controls {
+        gap: 7px;
+      }
+      .replay-controls button {
+        padding: 9px;
+      }
+    }
+    @media (max-width: 650px) {
+      .trip-filters {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        input[type="search"],
+        > div,
+        small {
+          grid-column: 1/-1;
+        }
+        input[type="number"] {
+          width: 0;
+          flex: 1;
+        }
+      }
+      .records-grid .trip-filters button {
+        grid-column: 1/-1;
+      }
+      .flight-log .trip-filters > div {
+        grid-row: 2;
+      }
+      .trip-timeline .latest {
+        font-size: 12px;
+        overflow-wrap: anywhere;
+        grid-template-columns: 1fr auto;
+      }
+      .trip-timeline .chart-head {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+    }
+  }
+  .report-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 12px 0;
+    gap: 8px;
+    select {
+      padding: 10px;
+      background: #112946;
+      border: 1px solid #31517a;
+      color: #dceaff;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+  }
+  .annual-report {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 14px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-page] .rail-header a[aria-current]:after {
+      animation: nav-enter 0.22s ease-out;
+    }
+    [data-page] main.rail-inner {
+      animation: content-enter 0.16s ease-out;
+    }
+    [data-page] .rail-metric {
+      transition:
+        border-color 0.18s,
+        box-shadow 0.18s;
+      &:hover {
+        box-shadow: 0 4px 17px #387dda16;
+      }
+    }
+  }
+  @keyframes nav-enter {
+    from {
+      transform: scaleX(0.15);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+  @keyframes content-enter {
+    from {
+      opacity: 0.65;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+@media print {
+  .trip-filters,
+  .replay-controls,
+  .report-launch {
+    display: none;
+  }
+}

@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { saveSvg } from "../utils/saveSvg";
 import { Modal } from "antd";
 import { DownloadOutlined, ExpandOutlined } from "@ant-design/icons";
 
@@ -23,24 +24,10 @@ export default function TicketPreview({ pass }: { pass: Pass }) {
   const air = !!pass.carrier;
   const color = air ? "#49dfcf" : "#76baff";
   async function save() {
-    const data = new XMLSerializer().serializeToString(svg.current!);
-    const url = URL.createObjectURL(new Blob([data], { type: "image/svg+xml;charset=utf-8" }));
     try {
-      const image = new Image();
-      image.src = url;
-      await image.decode();
-      const canvas = document.createElement("canvas");
-      canvas.width = 1800;
-      canvas.height = 1050;
-      canvas.getContext("2d")!.drawImage(image, 0, 0, 1800, 1050);
-      const link = document.createElement("a");
-      link.href = canvas.toDataURL("image/png");
-      link.download = pass.date.slice(0, 10) + "-" + pass.code + ".png";
-      link.click();
+      await saveSvg(svg.current!, pass.date.slice(0, 10) + "-" + pass.code, 1800, 1050);
     } catch {
       setError(true);
-    } finally {
-      URL.revokeObjectURL(url);
     }
   }
   const fit = (value: string, max: number) =>

@@ -216,24 +216,26 @@ export const RailExtras = memo(function RailExtras({
           ))}
         </div>
         <Calendar rows={rows} open={open} />
-        <Clock rows={rows} open={open} />
-        <section className="panel">
-          <ChartHead title="座位偏好" desc={identified.length + " / " + rows.length + " 趟可识别"} />
-          {identified.length ? (
-            <DistributionRing
-              points={getCountSeries(identified, position)}
-              onSelect={(name) =>
-                open(
-                  name,
-                  identified.filter((r) => position(r) === name),
-                )
-              }
-            />
-          ) : (
-            <p>没有可识别的座位号</p>
-          )}
-          <p>仅按一、二等座的字母座号推断，未计入卧铺及纯数字座号。</p>
-        </section>
+        <div className="dashboard-wide dashboard-grid rail-preferences">
+          <Clock rows={rows} open={open} />
+          <section className="panel">
+            <ChartHead title="座位偏好" desc={identified.length + " / " + rows.length + " 趟可识别"} />
+            {identified.length ? (
+              <DistributionRing
+                points={getCountSeries(identified, position)}
+                onSelect={(name) =>
+                  open(
+                    name,
+                    identified.filter((r) => position(r) === name),
+                  )
+                }
+              />
+            ) : (
+              <p>没有可识别的座位号</p>
+            )}
+            <p>仅按一、二等座的字母座号推断，未计入卧铺及纯数字座号。</p>
+          </section>
+        </div>
         <section className="panel dashboard-wide">
           <ChartHead title="新点亮的城市" desc="按铁路历史首次到访日" />
           <div className="city-trail">

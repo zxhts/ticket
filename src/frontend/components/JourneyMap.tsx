@@ -16,13 +16,23 @@ import { stationCityMap } from "../utils/stationCities";
 
 echarts.use([LinesChart, ScatterChart, GeoComponent, TooltipComponent, SVGRenderer]);
 
-type Trip = { from: string; to: string; fromPoint?: Point; toPoint?: Point };
+type Trip = {
+  date: string;
+  departure?: string;
+  number?: string;
+  train?: string;
+  from: string;
+  to: string;
+  fromPoint?: Point;
+  toPoint?: Point;
+};
 type Mode = "train" | "flight";
 type Point = [number, number];
 type Route = { name: string; coords: [Point, Point]; count: number };
 
 function collectRoutes(records: Trip[], mode: Mode) {
   const groups = new Map<string, Route>();
+  const steps: { date: string; code: string; name: string }[] = [];
   const missing = new Set<string>();
   function location(name: string) {
     if (mode === "train" && Object.hasOwn(railwayPoints, name)) return railwayPoints[name];
@@ -39,11 +49,20 @@ function collectRoutes(records: Trip[], mode: Mode) {
       b = trip.toPoint ?? location(to);
     if (!a || !b) continue;
     const name = from + " → " + to;
+    steps.push({
+      date: trip.date + (trip.departure ? " " + trip.departure : ""),
+      code: trip.number ?? trip.train ?? "",
+      name,
+    });
     const prior = groups.get(name);
     if (prior) prior.count++;
     else groups.set(name, { name, coords: [a, b], count: 1 });
   }
-  return { routes: Array.from(groups.values()).sort((a, b) => b.count - a.count), missing: [...missing] };
+  return {
+    steps: steps.sort((a, b) => a.date.localeCompare(b.date)),
+    routes: Array.from(groups.values()).sort((a, b) => b.count - a.count),
+    missing: [...missing],
+  };
 }
 
 function getStops(displayed: Route[]) {
@@ -141,15 +160,33 @@ function makeOption(routes: Route[], mode: Mode, selected?: Route, beijing = fal
 }
 
 export default function JourneyMap({ records, mode }: { records: Trip[]; mode: Mode }) {
-  const { routes, missing } = useMemo(() => collectRoutes(records, mode), [records, mode]);
+  const { routes, missing, steps } = useMemo(() => collectRoutes(records, mode), [records, mode]);
 
+  const [cursor, setCursor] = useState(-1);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const replay = cursor >= 0;
+  const current = steps[cursor];
+  const played = useMemo(() => {
+    if (!current) return routes;
+    const counts = new Map<string, number>();
+    for (const step of steps.slice(0, cursor + 1)) counts.set(step.name, (counts.get(step.name) ?? 0) + 1);
+    return routes
+      .filter((r) => counts.has(r.name))
+      .map((r) => ({ ...r, count: counts.get(r.name)! }))
+      .sort((a, b) => Number(a.name === current.name) - Number(b.name === current.name));
+  }, [current, cursor, steps, routes]);
+  function stop() {
+    setPlaying(false);
+    setCursor(-1);
+  }
   const [focus, setFocus] = useState("");
   const [status, setStatus] = useState("加载地图中…");
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<echarts.ECharts | null>(null);
   const [view, setView] = useState<"routes" | "beijing">("routes");
   const selected = routes.find((r) => r.name === focus);
-  const stops = useMemo(() => getStops(selected ? [selected] : routes), [selected, routes]);
+  const stops = useMemo(() => getStops(selected ? [selected] : played), [selected, played]);
   const hasBeijing =
     mode === "train" && routes.some((r) => r.name.split(" → ").some((n) => stationCityMap[n] === "北京"));
   useEffect(() => {
@@ -165,6 +202,7 @@ export default function JourneyMap({ records, mode }: { records: Trip[]; mode: M
         chart.current = instance;
         instance.on("click", (p) => {
           if (p.seriesType === "lines") {
+            stop();
             setView("routes");
             setFocus(p.name.split(" · ")[0]);
           }
@@ -183,17 +221,70 @@ export default function JourneyMap({ records, mode }: { records: Trip[]; mode: M
     };
   }, []);
   useEffect(() => {
-    if (!status) chart.current?.setOption(makeOption(routes, mode, selected, view === "beijing"), true);
-  }, [routes, mode, selected, status, view]);
+    if (!playing) return;
+    if (cursor >= steps.length - 1) {
+      setPlaying(false);
+      return;
+    }
+    let timer: number | undefined;
+    let visible = false;
+    function schedule() {
+      window.clearTimeout(timer);
+      if (visible && !document.hidden)
+        timer = window.setTimeout(() => setCursor((i) => (i < 0 ? -1 : i + 1)), 1400 / speed);
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      schedule();
+    });
+    observer.observe(box.current!);
+    document.addEventListener("visibilitychange", schedule);
+    window.addEventListener("scroll", schedule, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+      window.removeEventListener("scroll", schedule);
+    };
+  }, [playing, cursor, speed, steps.length]);
   useEffect(() => {
-    if (!selected) return;
+    if (!status) chart.current?.setOption(makeOption(routes, mode, selected, view === "beijing"), true);
+  }, [routes, mode, selected, status, view, replay]);
+  useEffect(() => {
+    if (status || !current) return;
+    // Update only the route and stop layers, retaining the current map zoom.
+    chart.current?.setOption({
+      series: [
+        {
+          effect: { show: false },
+          data: played.map((r) => ({
+            name: r.name + " · " + r.count + " 次",
+            coords: r.coords,
+            lineStyle:
+              r.name === current.name
+                ? { color: "#ffbf68", width: 3.5, opacity: 1 }
+                : {
+                    color: mode === "flight" ? palette.teal : palette.blue,
+                    width: 1 + Math.log2(r.count) * 0.55,
+                    opacity: 0.54,
+                  },
+          })),
+        },
+        { data: stops },
+      ],
+    });
+  }, [status, played, current, mode, stops]);
+  useEffect(() => {
+    if (!selected && !replay) return;
     function escape(event: KeyboardEvent) {
-      if (event.key === "Escape" && !document.querySelector(".ant-modal-wrap:not([style*='display: none'])"))
+      if (event.key === "Escape" && !document.querySelector(".ant-modal-wrap:not([style*='display: none'])")) {
+        stop();
         setFocus("");
+      }
     }
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [selected]);
+  }, [selected, replay]);
   function zoom(factor: number) {
     const c = chart.current;
     if (c)
@@ -206,6 +297,7 @@ export default function JourneyMap({ records, mode }: { records: Trip[]; mode: M
       });
   }
   function reset() {
+    stop();
     setView("routes");
     setFocus("");
     chart.current?.setOption(makeOption(routes, mode), true);
@@ -218,6 +310,50 @@ export default function JourneyMap({ records, mode }: { records: Trip[]; mode: M
           {routes.reduce((n, r) => n + r.count, 0)} 次行程 · {routes.length} 条单向线路
         </span>
       </div>
+      {!status && steps.length > 0 && (
+        <div className="replay-controls">
+          <button
+            onClick={() => {
+              if (playing) {
+                setPlaying(false);
+                return;
+              }
+              setView("routes");
+              setFocus("");
+              if (!replay || cursor === steps.length - 1) setCursor(0);
+              setPlaying(true);
+            }}
+          >
+            {playing ? "暂停" : !replay ? "轨迹回放" : cursor === steps.length - 1 ? "重新播放" : "继续播放"}
+          </button>
+          <input
+            aria-label="回放进度"
+            type="range"
+            min={1}
+            max={steps.length}
+            value={cursor + 1 || 1}
+            onChange={(e) => {
+              setView("routes");
+              setFocus("");
+              setPlaying(false);
+              setCursor(Number(e.target.value) - 1);
+            }}
+          />
+          <select aria-label="回放速度" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+            {[1, 2, 4, 8].map((x) => (
+              <option key={x} value={x}>
+                {x}×
+              </option>
+            ))}
+          </select>
+          {replay && <button onClick={reset}>退出回放</button>}
+          <span>
+            {current
+              ? cursor + 1 + " / " + steps.length + "　" + current.date + "　" + current.code + "　" + current.name
+              : "按出发时间回放 · 拖动查看行程"}
+          </span>
+        </div>
+      )}
       <div className="journey-layout">
         <div className="travel-map-stage">
           <div className="journey-canvas" ref={box} />
@@ -236,6 +372,7 @@ export default function JourneyMap({ records, mode }: { records: Trip[]; mode: M
               <button
                 className="beijing-view"
                 onClick={() => {
+                  stop();
                   setFocus("");
                   setView("beijing");
                   if (view === "beijing") chart.current?.setOption(makeOption(routes, mode, undefined, true), true);
@@ -264,8 +401,9 @@ export default function JourneyMap({ records, mode }: { records: Trip[]; mode: M
             {routes.map((r) => (
               <button
                 key={r.name}
-                aria-pressed={r === selected}
+                aria-pressed={r === selected || current?.name === r.name}
                 onClick={() => {
+                  stop();
                   setView("routes");
                   setFocus(r === selected ? "" : r.name);
                 }}

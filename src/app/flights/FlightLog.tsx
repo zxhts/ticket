@@ -1,6 +1,7 @@
 "use client";
 
 import { Modal } from "antd";
+import { TripFilters, useTripFilters, matchesTrip } from "@/src/frontend/components/TripFilters";
 import TicketPreview from "@/src/frontend/components/TicketPreview";
 import Sparkline from "@/src/frontend/components/Sparkline";
 import JourneyMap from "@/src/frontend/components/JourneyMap";
@@ -91,7 +92,16 @@ const FlightContent = memo(function FlightContent({
   const [year, setYear] = useState("");
   const [airline, setAirline] = useState("");
   const serials = new Map(flights.map((flight, index) => [flight, flights.length - index]));
-  const shown = flights.filter((f) => f.date.startsWith(year) && (!airline || f.airline === airline));
+  const search = useTripFilters();
+  function clear() {
+    search.clear();
+    setYear("");
+    setAirline("");
+  }
+  const shown = flights.filter(
+    (f) =>
+      f.date.startsWith(year) && (!airline || f.airline === airline) && (!manage || matchesTrip(f, search.filters)),
+  );
   const totals = flightTotals(shown);
   const { missingKm } = totals;
   const annual = manage
@@ -132,8 +142,7 @@ const FlightContent = memo(function FlightContent({
             onSave={(message) => {
               setEditor(null);
               setSaved(message);
-              setYear("");
-              setAirline("");
+              clear();
               router.refresh();
             }}
           />
@@ -154,6 +163,7 @@ const FlightContent = memo(function FlightContent({
           </select>
         </div>
       </div>
+      {manage && <TripFilters {...search} clear={clear} />}
       {!manage && (
         <div className="rail-metrics">
           <button className="rail-metric" disabled={!shown.length} onClick={() => open("飞行明细", shown)}>
@@ -219,8 +229,7 @@ const FlightContent = memo(function FlightContent({
             <button
               className="ghost-btn"
               onClick={() => {
-                setYear("");
-                setAirline("");
+                clear();
               }}
             >
               清除筛选

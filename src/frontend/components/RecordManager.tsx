@@ -2,6 +2,7 @@
 
 import { DeleteOutlined, EditOutlined, PlusOutlined, ImportOutlined, CalendarOutlined } from "@ant-design/icons";
 import { DatePicker, Modal } from "antd";
+import { TripFilters, useTripFilters, matchesTrip } from "./TripFilters";
 import TicketPreview from "./TicketPreview";
 import dayjs from "dayjs";
 import React from "react";
@@ -31,7 +32,16 @@ export default function RecordManager({ initialRecords }: Props) {
   const [importResult, setImportResult] = React.useState<ImportResult | null>(null);
 
   const sortedRecords = React.useMemo(() => [...records].sort((a, b) => b.date.localeCompare(a.date)), [records]);
-  const yearlyGroups = React.useMemo(() => groupRecordsByYear(sortedRecords), [sortedRecords]);
+  const search = useTripFilters();
+  const visible = React.useMemo(
+    () => sortedRecords.filter((r) => matchesTrip(r, search.filters)),
+    [sortedRecords, search.filters],
+  );
+  const yearlyGroups = React.useMemo(() => groupRecordsByYear(visible), [visible]);
+  const serials = React.useMemo(
+    () => new Map(sortedRecords.map((r, i) => [r.id, String(sortedRecords.length - i).padStart(2, "0")])),
+    [sortedRecords],
+  );
 
   function updateDraft<K extends keyof DraftRecord>(key: K, value: DraftRecord[K]) {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -149,6 +159,7 @@ export default function RecordManager({ initialRecords }: Props) {
   return (
     <div data-jump="行程管理" className="records-grid">
       {contextHolder}
+      <TripFilters {...search} years={Array.from(new Set(sortedRecords.map((r) => r.date.slice(0, 4))))} />
       <section className="panel records-panel">
         <div className="panel-head">
           <div>
@@ -194,9 +205,12 @@ export default function RecordManager({ initialRecords }: Props) {
           <div>
             <h2>行程记录</h2>
           </div>
-          <div className="chip">{sortedRecords.length} 条记录</div>
+          <div className="chip">
+            {visible.length} / {sortedRecords.length} 条记录
+          </div>
         </div>
         <div className="yearly-record-list">
+          {!visible.length && <p className="empty-search">没有匹配的行程</p>}
           {yearlyGroups.map((group) => (
             <section className="year-group" key={group.year}>
               <div className="year-summary">
@@ -271,7 +285,7 @@ export default function RecordManager({ initialRecords }: Props) {
           </div>
           <div className="chip">最新在前 · 倒序编号</div>
         </div>
-        <TicketGrid records={sortedRecords} />
+        <TicketGrid records={visible} serials={serials} />
       </section>
     </div>
   );
@@ -401,10 +415,16 @@ function RecordFields({
   );
 }
 
-function TicketGrid({ records }: { records: TravelRecord[] }) {
+const TicketGrid = React.memo(function TicketGrid({
+  records,
+  serials,
+}: {
+  records: TravelRecord[];
+  serials: Map<string, string>;
+}) {
   return (
     <div className="ticket-grid">
-      {records.map((record, index) => (
+      {records.map((record) => (
         <article className="ticket" key={record.id}>
           <div className="ticket-top">
             <div>
@@ -413,7 +433,7 @@ function TicketGrid({ records }: { records: TravelRecord[] }) {
                 {record.from} - {record.to}
               </h3>
             </div>
-            <div className="ticket-no">NO. {String(records.length - index).padStart(2, "0")}</div>
+            <div className="ticket-no">NO. {serials.get(record.id)!}</div>
           </div>
           <div className="ticket-body">
             <TicketMeta label="出发时间" value={record.date} />
@@ -447,7 +467,7 @@ function TicketGrid({ records }: { records: TravelRecord[] }) {
           <TicketPreview
             pass={{
               code: record.train,
-              serial: String(records.length - index).padStart(2, "0"),
+              serial: serials.get(record.id)!,
               date: record.date,
               from: record.from,
               to: record.to,
@@ -460,7 +480,7 @@ function TicketGrid({ records }: { records: TravelRecord[] }) {
       ))}
     </div>
   );
-}
+});
 
 function getRecordMeta(record: TravelRecord) {
   return [record.date, record.train, record.seat, record.seatNo, record.remark].filter(Boolean).join(" · ");
